@@ -1,4 +1,4 @@
-"""Time-limited boot of the original Scribe kernel on QEMU virt, separate from the UI demo."""
+"""Time-limited boot of the original Scribe kernel on QEMU virt."""
 from pathlib import Path
 import re
 import subprocess

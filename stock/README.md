@@ -1,12 +1,10 @@
 # Kindle Scribe stock baseline
 
-The connected Kindle reported **5.20.1 (489393 050)** in its USB-visible `system/version.txt`. The stock Home application runs on an emulated ARM board using a Linux compatibility kernel. The independent firmware demo remains available through `make run`.
+The connected Kindle reported **5.20.1 (489393 050)** in its USB-visible `system/version.txt`. The stock Home application runs on an emulated ARM board using a Linux compatibility kernel.
 
 ## Required local inputs
 
-The source archive includes the emulator code. The optional stock mode is pinned to one local 5.20.1 capture. For custom firmware, start with the [independent ARM example](../README.md#start-a-firmware-project).
-
-To reuse a verified local setup in a new checkout, restore these private inputs at the same paths relative to the repository root.
+The emulator checks for a specific 5.20.1 capture. To reuse a verified setup in a new checkout, restore these private inputs at the same paths relative to the repository root.
 
 - `stock/originals/` holds the matching update package, public key, extracted images and `device/` capture. [baseline.py](baseline.py) lists the exact filenames and checksums, including the inventory and Home bundle.
 - `stock/work/ota/` holds the extracted manifest, payloads and detached signatures.
@@ -97,12 +95,11 @@ From the repository root, run the targets individually.
 
 | Command | Expected result on this Mac |
 | --- | --- |
-| `make stock-home` | Opens the stock Home screen with the offline profile and native notebook list. |
+| `make run` or `make stock-home` | Opens the stock Home screen with the offline profile and native notebook list. |
 | `make stock-library` | Opens the previous user disk with Library and the host notebook launcher. |
 | `make stock-verify` | Checks local hashes, inventory and signatures. Requires Python 3.11+ and OpenSSL. |
 | `make stock-boot` | Runs the unmodified guest for up to six seconds. Saves selected early kernel messages to `work/stock-boot.log`. Returns a failure while a stock boot remains unconfirmed. |
 | `make stock-userspace` | Runs stock binaries through QEMU user mode inside a disposable, offline Linux container. Compares version files and Home. Checks for an X11 window. This earlier diagnostic lacks a Binder driver and is expected to time out. See `work/stock-userspace.log`. |
-| `make run` | Starts the independent sample firmware. It has no access to the stock image directory. |
 
 **Verification caveat.** Both SP01 signing envelopes and all nine detached SHA-256 signatures verified with the production public key included in the downloaded root filesystem. This tests internal consistency. The key was not independently pinned to the physical device. The legacy MD5 entry for the auxiliary `data.stgz` differs from the raw file, although its signatures verify. Its contents are excluded from all runtime tests. The boot image and compressed root filesystem matched the listed checksums. No package was installed, re-signed or sent to the Kindle.
 

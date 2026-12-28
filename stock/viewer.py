@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Loopback viewer for the offline KPP display inside the QEMU guest."""
 import argparse
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import secrets
@@ -9,8 +9,9 @@ import socket
 import struct
 import threading
 import time
+import zlib
 
-from display import DisplayHandler, SIZE, png
+SIZE = (1860, 2480)
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / "web"
@@ -24,6 +25,25 @@ FILES = {
 }
 SOCKET = HERE / "work/screen.sock"
 OPEN_NOTEBOOKS = object()
+
+
+def png(pixels, width=SIZE[0]):
+    """Encode the 8-bit panel or a strip of complete scanlines."""
+    height = len(pixels) // width
+
+    def chunk(tag, data):
+        checksum = zlib.crc32(data, zlib.crc32(tag))
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", checksum)
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    # Leave a zero filter byte before each row, without copying 2,480 slices.
+    rows = memoryview(bytearray((width + 1) * height))
+    source = memoryview(pixels)
+    for y in range(height):
+        i = y * (width + 1) + 1
+        rows[i:i + width] = source[y * width:(y + 1) * width]
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) +
+            chunk(b"IDAT", zlib.compress(rows, 1)) + chunk(b"IEND", b""))
 
 
 class Snapshot:
@@ -212,7 +232,34 @@ def stage(log, profile=False):
     return b"Booting the virtual Scribe"
 
 
-class Handler(DisplayHandler):
+class Handler(BaseHTTPRequestHandler):
+    def local(self):
+        hosts = self.headers.get_all("Host", [])
+        origins = self.headers.get_all("Origin", [])
+        port = self.server.server_port
+        if hosts not in ([f"127.0.0.1:{port}"], [f"localhost:{port}"]):
+            return False
+        return origins == ["http://" + hosts[0]] or (not origins and self.command == "GET")
+
+    def send(self, code, body=b"", mime="text/plain", *, etag=None, row=None):
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Cache-Control", "no-store")
+        if code != 204:
+            self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if etag is not None:
+            self.send_header("ETag", etag)
+        if row is not None:
+            self.send_header("X-Frame-Row", str(row))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
     def do_GET(self):
         if not self.local():
             return self.send(403)
@@ -248,11 +295,11 @@ class Handler(DisplayHandler):
             return self.send(503, b"No KPP window available")
         tag, image, row = frame
         if image is None:
-            return self.send(204, ETag=tag)
-        self.send(200, image, "image/png", ETag=tag, **{"X-Frame-Row": row})
+            return self.send(204, etag=tag)
+        self.send(200, image, "image/png", etag=tag, row=row)
 
     def do_POST(self):
-        if not self.local(require_origin=True) or self.headers.get_content_type() != "application/json":
+        if not self.local() or self.headers.get_content_type() != "application/json":
             return self.send(403)
         notebook = self.path == "/notebooks" and hasattr(self.server, "notebooks")
         if self.path != "/input" and not notebook:

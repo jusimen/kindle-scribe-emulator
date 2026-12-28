@@ -14,33 +14,28 @@ body {
   display: grid; grid-template-rows: 68px minmax(0, 1fr) 46px; background: var(--paper);
   overflow: hidden;
 }
-.skip { position: fixed; top: -60px; left: 10px; padding: 10px; background: white; z-index: 4 }
-.skip:focus { top: 4px }
-[hidden], .symbols { display: none !important }
+[hidden] { display: none !important }
 svg { flex-shrink: 0; height: 19px; width: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
-button, select { font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: 8px }
-button, .spec, .bar, header, footer, .actions, .zoom, #status, label { display: flex; align-items: center }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: 8px }
+button, .bar, header, footer, .actions, #status, label { display: flex; align-items: center }
 button {
   background: none; justify-content: center; gap: 8px; height: 39px; min-width: 38px; padding: 0 12px;
   font-weight: 500; transition: background .16s, color .16s, transform .15s;
 }
-button:hover, button[aria-expanded=true] { background: #eaece9; color: #151714 }
+button:hover { background: #eaece9; color: #151714 }
 button:active { transform: scale(.96) }
 button:disabled { opacity: .4; pointer-events: none }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
 header, footer { padding: 0 26px; z-index: 2; background: var(--paper); user-select: none }
 header { border-bottom: 1px solid var(--line) }
-h1, h2, h3 { margin: 0; font-size: 18px; font-weight: 630; letter-spacing: -.55px }
+h1, h2 { margin: 0; font-size: 18px; font-weight: 630; letter-spacing: -.55px }
 h1 { margin-left: 10px }
-h3 { font-size: 14px; letter-spacing: -.2px }
 .divider { width: 1px; height: 18px; background: #d7d9d4; margin: 0 18px }
 #status { font-size: 13px; font-weight: 500; color: var(--subtle); gap: 9px }
 #status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #a6a8a3; box-shadow: 0 0 0 4px #eeefec }
 #status[data-state=running]::before { background: #249669; box-shadow: 0 0 0 4px #e2f2eb }
 #status[data-state=error]::before { background: #c7583c; box-shadow: 0 0 0 4px #f7ebe6 }
 .actions { margin-left: auto; gap: 10px }
-#help { color: #505553 }
-#help svg { width: 21px; height: 21px }
 .outline { background: white; border: 1px solid #d5d8d3; box-shadow: 0 1px 2px #12141209 }
 .solid { background: #242725; color: #fff; padding: 0 16px; box-shadow: 0 1px 2px #12141218 }
 .solid:hover { background: #424543; color: white }
@@ -51,126 +46,23 @@ main {
   background-image: radial-gradient(circle, #484e4827 .76px, transparent .96px);
   background-size: 21px 21px; background-position: center;
 }
-#viewport { position: absolute; inset: 0; overflow: hidden; overscroll-behavior: contain }
-#viewport.zoomed { overflow: auto }
-#stage { min-width: 100%; min-height: 100%; display: grid; place-items: center; width: max-content; padding: 24px; padding-right: calc(24px + var(--pen, 0px)) }
-#scribe {
-  position: relative; width: var(--size, 400px); aspect-ratio: 1 / 1.186667;
-  border-radius: 4.05% / 3.42%; user-select: none;
-  background: linear-gradient(125deg,#aeb2b0 0%, #474a49 12%,#242624 41%,#666a68 78%,#171919);
-  box-shadow: 0 1px 1px #171815af, 1px 4px 5px -1px #191c1a68, 4px 11px 15px -4px #2327203d, 6px 23px 34px -10px #171b172b;
-}
-#scribe::before {
-  content: ""; position: absolute; inset: .28%; border-radius: 3.8% / 3.2%;
-  background: linear-gradient(120deg,#393b3b,#282929 33%,#212222 92%);
-  box-shadow: inset 0 0 1px 1px #131514,inset 0 2px 3px #ffffff38;
-}
-.rim { position: absolute; inset: .78%; border-radius: 3.32% / 2.8%; border: 1px solid #1c1e1d; box-shadow: inset 0 0 2px #cdd3cf31 }
-.rim::before {
-  content: ""; position: absolute; left: -1.42%; top: 14%; width: .45%; height: 6.8%;
-  background: linear-gradient(to right,#787b79,#1f201f); border-radius: 3px 0 0 3px;
-  box-shadow: -1px 1px 1px #0005;
-}
-.glass {
-  position: absolute; left: 13.6%; width: 81.2%; aspect-ratio: 3/4; top: 4.382%;
-  overflow: hidden; border-radius: 2px; background: #e8e8e1;
-  box-shadow: 0 0 0 1px #121312, 0 1px 2px #fff3;
-}
-.glass::after { content: ""; position: absolute; inset: 0; box-shadow: inset 1px 2px 5px #17191530; pointer-events: none }
-canvas { position: absolute; width: 100%; height: 100%; inset: 0; touch-action: none }
-#screen { cursor: pointer; mix-blend-mode: multiply }
-#screen:focus-visible { outline-offset: -3px }
-#screen.note { cursor: crosshair }
-#ink { pointer-events: none }
-.stylus {
-  position: absolute; top: 14.5%; height: 70%; right: -8.6%; width: 4.65%; border-radius: 48% 48% 32% 32% / 1.3% 1.3% 1% 1%;
-  background: linear-gradient(90deg, #212323, #555856 9%, #454744 20%, #414342 41%, #262827 75%, #161716 93%, #282928);
-  box-shadow: 0 0 .6px #101210, 1px 2px 2px #18191677, 3px 6px 6px #24252240, 6px 12px 16px #22242026;
-}
-.stylus::before {
-  content: ""; position: absolute; top: 3%; height: .58%; background: #181918;
-  width: 100%; box-shadow: 0 1px 1px #ffffff40, 0 -1px 1px #10101060;
-}
-.stylus::after {
-  content: ""; position: absolute; top: 99.3%; left: 0; height: 9%; width: 100%;
-  clip-path: polygon(0 0,100% 0,61% 76%,55% 100%,45% 100%,39% 76%);
-  background: linear-gradient(to bottom,transparent 71%,#1a1b19 72%), linear-gradient(78deg,#191a1a,#4c4e4c 39%,#1b1b1a 71%);
-}
-.stylus i {
-  position: absolute; bottom: 8%; left: 22%; width: 27%; height: 9%; border-radius: 100px;
-  border: 1px solid #191a19; box-shadow: inset 1px 1px 2px #171813, 0 1px 1px #fff5;
-}
-#tools {
-  position: absolute; right: 24px; top: 50%; transform: translateY(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  background: var(--paper); padding: 6px; border-radius: 14px; box-shadow: var(--shadow);
-  border: 1px solid #d8dad6; color: #343735;
-}
-#tools svg { width: 21px; height: 21px }
-#tools button { width: 42px; height: 42px; padding: 0; position: relative }
-#tools hr { height: 1px; width: 28px; background: var(--line); margin: 4px 0; border: none }
-@media (hover: hover) {
-  #tools button::after {
-    content: attr(aria-label); position: absolute; right: calc(100% + 15px); font-size: 13px;
-    background: #272a28; color: white; border-radius: 6px; padding: 6px 10px; white-space: nowrap;
-    pointer-events: none; opacity: 0; transition: opacity .16s;
-  }
-  #tools button:hover::after, #tools button:focus-visible::after { opacity: 1; transition-delay: .32s }
-}
 footer { color: var(--subtle); font-size: 13px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums }
-footer .divider { height: 14px; margin: 0 16px }
-footer svg { height: 17px; width: 17px }
-footer button { height: 34px; padding: 0 6px; min-width: 34px }
-.spec { gap: 7px }
-.zoom { margin-left: auto; gap: 3px; color: #343834 }
-#fit { width: 48px; font-variant-numeric: tabular-nums }
-#inspect { margin-right: -6px }
-#inspect svg { width: 19px; height: 19px }
 
-dialog, #error, aside {
+dialog {
   color: inherit; background: var(--paper); padding: 22px 24px; border: 1px solid var(--line);
   box-shadow: 0 20px 70px #17181720, var(--shadow); border-radius: 18px;
 }
-dialog { width: min(390px, calc(100vw - 28px)) }
 dialog::backdrop { background: #17191838; backdrop-filter: blur(3px) }
 .bar, label { justify-content: space-between }
 .bar button { margin-right: -8px; padding: 0 8px; height: 34px; min-width: 34px }
 .bar { margin: -4px 0 16px }
 label { min-height: 56px; gap: 12px; border-top: 1px solid var(--line) }
-select { padding: 7px; background: #e8ebe6; max-width: 67% }
 input { accent-color: var(--accent); width: 18px; height: 18px; cursor: pointer }
 p { color: var(--subtle); font-size: 14px; margin-bottom: 4px }
-dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin: 0 }
-dd { margin: 0; text-align: right }
-kbd { font: 13px/24px ui-monospace, monospace; display: inline-block; min-width: 27px; padding: 0 6px; text-align: center; background: white; border-radius: 6px; border: 1px solid var(--line); box-shadow: 0 1px #d5d6d3 }
-aside {
-  position: absolute; left: 20px; top: 88px; bottom: 66px; width: min(296px,calc(100vw - 40px));
-  border-radius: 14px; font-size: 13px; z-index: 3; overflow: auto; padding: 18px;
-}
-aside dd, ol { font: 12px/1.6 ui-monospace, Menlo, monospace }
-aside dl { gap: 8px; padding-bottom: 20px }
-aside .bar:nth-of-type(2) { border-top: 1px solid var(--line); padding-top: 12px; margin-bottom: 8px }
-#events { list-style: none; margin: 0; padding: 0; color: var(--subtle) }
-#events li { padding: 6px 0; border-top: 1px solid #eceeea }
-#notice, #error { position: absolute; z-index: 3; left: 50%; transform: translateX(-50%) }
-#notice { bottom: 66px; border-radius: 8px; background: #242725; padding: 10px 16px; color: white; white-space: nowrap }
-#error { top: 50%; transform: translate(-50%, -50%); width: min(360px,92vw) }
-#error button { margin-top: 20px }
-body.focus { grid-template-rows: minmax(0, 1fr) }
-.focus header, .focus footer, .focus #tools > :not(#focus), .focus .stylus { display: none }
-.focus #tools { top: 12px; transform: none; right: 12px; padding: 0 }
-.focus #stage { padding: 0 }
-.focus .rim, .focus #scribe::before { display: none }
-.focus #scribe { aspect-ratio: 3/4; box-shadow: none; border-radius: 0 }
-.focus .glass { top: 0; left: 0; width: 100% }
 
 @media (max-width: 850px) {
   header, footer { padding: 0 16px }
-  footer .details, footer .divider, .stylus { display: none }
-  footer .zoom + .divider { margin: 0 8px }
-  .actions { gap: 5px }
-  #help span { display: none }
-  #tools { right: 12px }
+  footer .details { display: none }
 }
 @media (max-width: 700px), (max-height: 495px) {
   body { grid-template-rows: 60px minmax(0,1fr) 46px }
@@ -178,55 +70,9 @@ body.focus { grid-template-rows: minmax(0, 1fr) }
   h1 { font-size: 16px; margin-left: 6px }
   header img { width: 30px; height: 30px }
   .actions button { min-height: 42px; padding: 0 10px }
-  body:not(.focus) #viewport { bottom: 78px }
-  body:not(.focus) #tools { top: auto; bottom: 14px; right: 50%; transform: translate(50%,0); flex-direction: row; gap: 1px; padding: 4px }
-  #tools hr { width: 1px; height: 22px; margin: 0 4px }
-  #tools button { width: 44px; height: 44px }
-  #tools button::after { display: none }
-  #stage { padding: 16px 12px 24px }
   footer { font-size: 12px }
-  footer button { height: 40px }
-  aside { top: 70px }
-}
-@media (max-width: 578px) {
-  header .divider, .actions span { display: none }
-  .actions button { width: 42px; padding: 0 8px }
-  #status { font-size: 0; margin-left: 12px; gap: 0 }
-}
-@media (max-width: 380px) {
-  #status, footer .spec, #tools hr { display: none }
-  .zoom { margin-left: 0 }
-  #inspect { margin-left: auto }
 }
 @media (max-height: 410px) {
   body { grid-template-rows: 46px minmax(0,1fr) 40px }
-  body:not(.focus) #viewport { bottom: 0 }
-  body:not(.focus) #tools { right: 8px; bottom: 50%; transform: translateY(50%); flex-direction: column; gap: 0 }
-  #tools hr { display: none }
-  #tools button { height: 34px; width: 36px }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
-
-/* Keep the entire touch surface available while tracing inputs. */
-body:has(#inspector:not([hidden])) #viewport { left: 306px }
-@media (max-width: 700px) and (min-height: 496px) {
-  body:has(#inspector:not([hidden])) #viewport { left: 0; top: min(232px, 30vh) }
-  aside {
-    top: 60px; left: 0; width: 100%; height: min(232px, 30vh); bottom: auto;
-    border-radius: 0; border-width: 0 0 1px; display: grid; padding: 8px 18px 12px;
-    grid-template-columns: minmax(230px, 1fr) 1fr; grid-template-rows: 36px minmax(0, 1fr);
-    column-gap: 28px;
-  }
-  aside .bar, aside .bar:nth-of-type(2) { border: 0; padding: 0; margin: 0 }
-  aside dl { grid-area: 2 / 1; padding: 0; gap: 4px; overflow: auto }
-  aside h2 { font-size: 15px }
-  #events { overflow: auto }
-}
-@media (max-width: 520px) and (min-height: 496px) {
-  aside { display: block }
-  aside dl { padding: 4px 0 }
-  aside .bar:nth-of-type(2) { border-top: 1px solid var(--line); margin-top: 8px }
-}
-@media (max-width: 600px) and (max-height: 495px) {
-  body:has(#inspector:not([hidden])) #viewport { left: 0 }
-}

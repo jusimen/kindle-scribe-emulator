@@ -1,4 +1,4 @@
-"""The stock runtime must remain independent of the sample firmware."""
+"""Check stock guest isolation, launch settings and local storage."""
 import os
 import sqlite3
 from pathlib import Path
@@ -64,7 +64,8 @@ class GuestTests(unittest.TestCase):
         self.assertIn("file=../originals/rootfs.img,format=raw,readonly=on", args[args.index("-drive") + 1])
         self.assertNotIn("lab.console=1", args[args.index("-append") + 1])
         self.assertNotIn("lab.data", args[args.index("-append") + 1])
-        self.assertFalse(any("scribe.elf" in arg or "tcp:" in arg for arg in args))
+        self.assertEqual(args[args.index("-kernel") + 1], "kernel/identity/zImage")
+        self.assertFalse(any("tcp:" in arg for arg in args))
 
     def test_persistent_drive_order_and_initial_setup(self):
         args = guest.command("init.cpio", data=True, new_data=True)

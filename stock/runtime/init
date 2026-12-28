@@ -1,0 +1,438 @@
+#!/bin/sh
+# PID 1 on the virtual ARM board. Only the small X server and supervisor live
+# here. Stock processes run inside the unmodified read-only Kindle filesystem.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+exec </dev/console >/dev/console 2>&1
+ulimit -c 0
+umask 002
+hostname scribe
+ifconfig lo 127.0.0.1 up
+mkdir -p /dev/shm /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+mount -t devpts devpts /dev/pts
+ln -s /proc/self/fd /dev/fd
+ln -s /proc/self/fd/0 /dev/stdin
+ln -s /proc/self/fd/1 /dev/stdout
+ln -s /proc/self/fd/2 /dev/stderr
+fail() { echo "Boot stopped: $*"; poweroff -f; exit 1; }
+# virtio-mmio disk order is not stable. Never initialize a disk inferred
+# from its position, filesystem contents or a failed mount.
+stock= data= profile=
+if [ -f /reader.lua ]; then profile=1; fi
+for disk in /sys/block/vd*; do
+    case "$(cat "$disk/serial")" in
+        SCRIBESTOCK) stock=/dev/${disk##*/} ;;
+        SCRIBEDATA) [ -z "$profile" ] && data=/dev/${disk##*/} ;;
+        SCRIBEPROFILE) [ "$profile" = 1 ] && data=/dev/${disk##*/} ;;
+    esac
+done
+[ -b "$stock" ] || fail "No stock image"
+mount -t ext4 -o ro,noload "$stock" /kindle || fail "Stock image unavailable"
+# Check the actual code mounted in the guest against the reader capture.
+echo '44e55c15e260c0327e27694a8e853ab88807cc7c400f41f10e1e85fc3a2301d4  /kindle/app/KPPMainApp/js/KPPMainApp.js.hbc' | sha256sum -c - || poweroff -f
+for m in dev sys; do mount --bind /$m /kindle/$m; done
+for m in shm pts; do mount --bind /dev/$m /kindle/dev/$m; done
+# Supply the read-only gauge values that the virtual board lacks.
+mount -t tmpfs tmpfs /kindle/sys/class
+for path in /sys/class/*; do
+    mkdir -p "/kindle$path"
+    mount --bind "$path" "/kindle$path"
+done
+bat=/kindle/sys/class/power_supply/bd71827_bat
+mkdir -p "$bat" /kindle/sys/class/thermal/thermal_zone0
+echo 85 >"$bat/capacity"
+echo 0 >"$bat/charging"
+echo 250 >"$bat/temp"
+echo 25000 >/kindle/sys/class/thermal/thermal_zone0/temp
+chmod 444 "$bat/"* /kindle/sys/class/thermal/thermal_zone0/temp
+# A sparse, disposable loop device models the local-data volume size.
+truncate -s 512M /volume
+losetup /dev/loop7 /volume
+ln -s /dev/loop7 /dev/mmcblk0p9
+mount -t proc proc /kindle/proc
+cp -a /kindle/var /state
+mount --bind /state /kindle/var
+mount -t tmpfs tmpfs /kindle/pdata
+mount -t tmpfs -o size=250M tmpfs /kindle/mnt/kfxcache
+us=/kindle/mnt/us
+boot=" $(cat /proc/cmdline) "
+case "$boot" in
+    *" lab.data=1 "*)
+        [ -b "$data" ] && [ "$(cat /sys/block/${data##*/}/ro)" = 0 ] || fail "User disk unavailable"
+        case "$boot" in
+            *" lab.newdata=1 "*)
+                chroot /kindle /sbin/mkfs.ext4 -q -F -L SCRIBEDATA "$data" || fail "User disk initialization"
+                ;;
+        esac
+        mount -t ext4 -o nosuid,nodev,noexec,sync "$data" "$us" || fail "User disk mount"
+        echo "Mounted personal library"
+        ;;
+    *) mount -t tmpfs tmpfs "$us"; data=/dev/mmcblk0p9 ;;
+esac
+i=0
+while read -r m; do
+    case "$m" in /*) ;; *) continue ;; esac
+    losetup -r /dev/loop$i /kindle$m.sqsh && mount -t squashfs -o ro /dev/loop$i /kindle$m
+    i=$((i+1))
+done </kindle/etc/loopbacktab
+mkdir -p /state/tmp /state/log /state/lock /state/run/dbus /state/lib/dbus /state/cache /state/local
+chmod 1777 /state/tmp /state/lock
+mount --bind /tmp /kindle/var/tmp
+export DISPLAY=:9 XAUTHORITY=/tmp/xauth HOME=/tmp/root LANG=C
+# Per-boot local IPC material, as in /etc/upstart/system.conf.
+head -c 32 /dev/urandom | base64 | tr -d '\n' >/tmp/session_token
+chmod 644 /tmp/session_token
+mkdir -p /tmp/root /tmp/framework
+chmod 700 /tmp/root
+mount --bind /kindle/mnt/us /kindle/mnt/base-us
+for dir in . documents system system/fmcache system/acw system/thumbnails audible .notebooks .kss; do
+    [ ! -L "$us/$dir" ] && mkdir -p "$us/$dir" || fail "Invalid user directory"
+    chown 9000:150 "$us/$dir"
+    chmod 775 "$us/$dir"
+done
+# Keep the offline metrics service's high-frequency SQLite journal in
+# volatile memory. Both paths normally refer to the same user disk. Leave
+# documents, notebooks and their sidecars on synchronous persistent storage.
+mount -t tmpfs -o size=32M,nosuid,nodev,noexec,uid=9000,gid=150,mode=775 tmpfs "$us/system/fmcache" &&
+    mount --bind "$us/system/fmcache" /kindle/mnt/base-us/system/fmcache
+# Stage outside the scanned directory, publish only complete files and
+# never overwrite a local document, including after a partial import.
+if [ -d /inbox ]; then
+    for book in /inbox/*; do
+        [ -f "$book" ] || continue
+        dest="$us/documents/${book##*/}"
+        [ ! -e "$dest" ] && [ ! -L "$dest" ] || continue
+        temp=$(mktemp "$us/.import-XXXXXX") || fail "No staging space"
+        cp "$book" "$temp" && chown 9000:150 "$temp" && chmod 664 "$temp" &&
+            mv "$temp" "$dest" || fail "Book import"
+    done
+    sync
+    echo "Lab inbox imported"
+fi
+if ! cp /*.cache-3 /state/cache/fontconfig/ 2>/dev/null; then
+    echo "Building font index in guest"
+    build_fonts=1
+fi
+touch "$XAUTHORITY"
+xauth add :9 . "$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+chown 9000:150 "$XAUTHORITY" /tmp/framework
+chmod 600 "$XAUTHORITY"
+k() { chroot /kindle "$@"; }
+export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/var/run/dbus/system_bus_socket
+export DBUS_SESSION_BUS_ADDRESS="$DBUS_SYSTEM_BUS_ADDRESS"
+k /sbin/syslogd -n -O /var/log/messages -s 4096 >/tmp/log.err 2>&1 &
+chgrp 150 /dev/binder
+chmod 660 /dev/binder
+chgrp 21 /dev/fb0
+chmod 660 /dev/fb0
+for item in reg system certman decanter zbluetooth; do
+    cp -a /kindle/opt/var/local/$item /state/local/
+done
+echo 'isKPPChromeEnabled=true
+chromeReleaseVersion=2
+chromeVersionOnLastBoot=0' >/state/local/CHROME_CONFIG
+mkdir -p /state/local/root /state/local/kpp /state/local/cc /state/local/logLevel.conf
+# /var/local is rebuilt in RAM each boot. Seed only the existing-Home
+# preference checked by the Java setup launcher. No real account is present.
+mkdir -p /state/local/java/prefs
+echo 'HOME_V3_FIRST_BOOT=false' >/state/local/java/prefs/com.lab126.booklet.home.preferences
+if [ "$profile" = 1 ]; then
+    # Keep KPP's notebook catalog and SQLite journals beside its local pages.
+    # Do not pre-create the DB files. KPP uses absence to detect first run.
+    [ ! -L "$us/.offline" ] && mkdir -p "$us/.offline" || fail "Offline catalog directory"
+    chown 9000:150 "$us/.offline"
+    for db in ksdk.asset.db ksdk.asset.audit.db ksdk.asset.setting.db ksdk.content.db ksdk.content.setting.db ksdk.library.settings.db; do
+        [ ! -L "$us/.offline/$db" ] && ln -s "/mnt/us/.offline/$db" "/state/local/$db" || fail "Offline catalog path"
+    done
+fi
+chown -R 9000:150 /state/local/java
+cp /state/local/reg/prereg.db /state/local/appreg.db
+chown 9000:150 /state/local/appreg.db
+touch /state/local/ENABLE_KPPREADER /state/local/ENABLE_ANNOTATION_NOTEBOOK_VIEW
+# Use the firmware's standalone KFX notebook editor, which supports
+# starting a local document through the stock application manager.
+touch /state/local/KPPREADER_STANDALONE_DISABLED
+chown 9000:150 /state/local /state/local/kpp /state/local/cc /state/local/system
+echo 'LANG=en_US.UTF-8
+LC_ALL=en_US.UTF-8' >/state/local/system/locale
+export KINDLE_TZ=UTC LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+export KPPMAINAPP_FLAG_FILE=/tmp/kppmainapp_started
+start() {
+    name="$1"
+    shift
+    chroot /kindle "$@" </dev/null >/tmp/"$name".log 2>&1 &
+    echo "Launching $name ($!)"
+}
+start ipc /usr/bin/ipcservicemanager
+k /usr/bin/devcap-daemon
+echo "Device profile $(k /usr/bin/devcap-get-feature -i screen resolution.width) x $(k /usr/bin/devcap-get-feature -i screen resolution.height)"
+k /usr/bin/dbus-uuidgen --ensure
+start dbus /usr/bin/dbus-daemon --system --nofork
+start broadcast /usr/bin/broadcastd
+k /usr/bin/register -m /opt/var/local/reg/ServerConfig.db
+cp /state/local/appreg.db /state/local/root/sysreg.db
+for name in kppmainapp kppstore kpp_home_default_app standalonenotebook; do
+    k /usr/bin/register /app/registry/$name.install
+done
+# The firmware gives the Java and KPP processes a shared group for runtime files.
+for dir in /state/local /state/log /state/lock /state/run; do
+    chgrp -R 150 "$dir"
+    chmod -R g=u "$dir"
+    find "$dir" -type d -exec chmod g+s {} +
+done
+chown -R 0:0 /state/local/root
+# The firmware's system service exits when its Upstart notification fails.
+# This VM has its own supervisor. Accept only the readiness notification
+# and expose the original read-only properties for this virtual board.
+mkdir -m 755 /tmp/jobs
+printf '%s\n' '#!/bin/sh' '[ "$*" = "emit --no-wait lipcd_started" ] && touch /tmp/lipcd_started' >/tmp/jobs/initctl
+chmod 755 /tmp/jobs/initctl
+grep -E '^(usid|boardid|version|monoTime|orientation) ' /kindle/etc/lipc-daemon-props.conf >/tmp/props
+touch /tmp/events
+PATH=/tmp/jobs:$PATH start lipc /usr/bin/lipc-daemon -f -p /tmp/props -e /tmp/events
+for t in 1 1 1 2 2 3; do [ -f /tmp/lipcd_started ] && break; sleep "$t"; done
+[ "$(k lipc-get-prop -s com.lab126.system usid)" = "$(cat /proc/usid)" ] || fail "Board service"
+start volumd /usr/sbin/volumd -f -d "$data"
+start dynconfig /bin/nice -n 1 /usr/bin/dynconfig
+if [ -c /dev/uinput ] && [ -x /pen ]; then
+    mkdir -p /dev/input
+    ln -s /dev/uinput /dev/input/uinput
+    /pen >/tmp/pen.log 2>&1 &
+    renice -4 -p "$!"
+    for t in 1 1 1 1; do [ -p /tmp/pen.fifo ] && break; sleep "$t"; done
+    if [ -p /tmp/pen.fifo ]; then
+        for event in /sys/class/input/event*; do
+            [ "$(cat "$event/device/name")" = WacomDigitizer ] || continue
+            dev=/dev/input/${event##*/}
+            chgrp 150 "$dev"
+            chmod 640 "$dev"
+            ln -s "$dev" /dev/input/stylus
+            [ -e /dev/input/event4 ] || ln -s "$dev" /dev/input/event4
+        done
+        start wetink /bin/nice -n -4 /app/bin/WetInkHandler
+    fi
+fi
+mkdir -p -m 700 /run/virtual-screen
+# Keep the input and paint paths responsive while indexing and metrics
+# compete for time on the two emulated cores.
+# XRender compositing is expensive on this emulated StaticGray server.
+# Keep MIT-SHM and let the stock GTK clients draw to the 8-bit surface.
+Xvfb :9 -nolisten tcp -auth "$XAUTHORITY" -screen 0 1860x2480x8 -fbdir /run/virtual-screen -cc 0 -dpi 300 -extension RENDER -extension GLX -noreset >/tmp/x.log 2>&1 &
+renice -3 -p "$!"
+start appmgr /bin/nice -n -1 /usr/bin/appmgrd
+mkdir -p /state/lib/libuuid
+start power /usr/bin/powerd -f
+start cmd /usr/sbin/cmd -f
+start todo /usr/bin/todo
+[ "$build_fonts" = 1 ] && start fonts /usr/bin/fc-cache
+mkdir -p /dev/aipc /state/local/acs/kvs
+chown 1003:150 /dev/aipc /state/local/acs/kvs
+chmod 770 /dev/aipc /state/local/acs/kvs
+start ace /bin/su framework -c 'exec ace_eventmgr -f'
+start messaging /bin/su framework -c 'exec ace_messaging_service -f'
+if [ "$profile" = 1 ]; then
+    cp /reader.lua /tmp/reader.lua
+    start profile /usr/bin/lua /tmp/reader.lua
+    for t in 1 1 2 3; do
+        sleep "$t"
+        [ "$(k lipc-get-prop -s com.lab126.amazonRegistrationService GetDeviceName 2>/dev/null)" = "Offline Scribe" ] && break
+    done
+    [ "$(k lipc-get-prop -i com.lab126.amazonRegistrationService isRegistered)" = 1 ] || fail "Offline reader unavailable"
+    echo "Offline reader ready"
+fi
+start reg /bin/su framework -c 'exec /usr/bin/registrationd'
+sleep 1
+if LANG=C LC_ALL=C xdpyinfo >/tmp/info; then
+    echo "Display ready"
+    /display /dev/vport0p1 >/tmp/bridge.log 2>&1 &
+    renice -4 -p "$!"
+else
+    cat /tmp/x.log
+fi
+/windows &
+renice -4 -p "$!"
+sleep .25
+start statusbar /app/bin/JunoStatusBarDriver
+start keyboard /bin/nice -n -2 /usr/bin/kb
+start pillow /bin/su framework -c 'export LD_LIBRARY_PATH=/app/lib/KPPReactNative; exec /app/KPPPillow-2.0/bin/pillowd -c /app/KPPPillow-2.0/static/config'
+start framework /etc/upstart/framework
+start tzd /bin/su framework -c 'exec /usr/bin/tzd'
+start weblab /app/bin/weblabdaemon
+check_creates() {
+    # Never infer a saved page from a pending catalog entry alone. Only
+    # KPP-generated UUIDs can enter a file path or a SQL statement here.
+    db=/var/local/ksdk.content.db
+    k sqlite3 -readonly "$db" 'SELECT uuid FROM OfflineCreates' |
+    while IFS= read -r uuid; do
+        echo "$uuid" | grep -Eq '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' || continue
+        [ -s "$us/.notebooks/$uuid/nbk" ] || continue
+        k sqlite3 -bail -cmd '.timeout 5000' "$db" "
+            BEGIN IMMEDIATE;
+            UPDATE Nodes SET additional_data=json_set(additional_data,
+                '$.notebook_incomplete',json('false'),'$.notebook_health_state','')
+                WHERE uuid='$uuid' AND node_type='STANDALONE_NOTEBOOK'
+                AND json_extract(additional_data,'$.notebook_incomplete')=1
+                AND json_extract(additional_data,'$.delete_state')=0;
+            DELETE FROM OfflineCreates WHERE uuid='$uuid';
+            COMMIT;" && echo "Local notebook stored"
+    done
+}
+run_editor() {
+    # Mirror the respawn and cache cleanup from kfxreader.conf. The stock
+    # process can exit after closing a document or creating one offline.
+    while :; do
+        rm -f /tmp/kfxreader_executed
+        start kfxreader /bin/nice -n -2 /usr/bin/kfxreader -l
+        pid=$!
+        echo "$pid" >/tmp/editor.pid
+        wait "$pid"
+        sleep 1
+        [ "$profile" = 1 ] && [ -f /tmp/catalog_ready ] && check_creates
+    done
+}
+wait_editor() {
+    for t in 1 1 1 2 2 2 2 3 3 3 3 3 3 3 3; do
+        k lipc-probe com.lab126.notebookappmanager 2>/dev/null | grep -qw go && return 0
+        sleep "$t"
+    done
+    return 1
+}
+# The unregistered Home tab contains only the setup invitation. Use the
+# original Library for startup and for the viewer's return from a book.
+open_library() {
+    k /usr/bin/lipc-set-prop com.lab126.appmgrd start 'app://com.lab126.KPPMainApp?view=KPP_LIBRARY'
+}
+notebook_launcher() {
+    mkfifo -m 600 /tmp/notebooks.fifo || return
+    exec 7<>/tmp/notebooks.fifo
+    while read -r id paper title <&7; do
+        active=$(k lipc-get-prop -s com.lab126.appmgrd activeApp)
+        if [ "$active" = com.lab126.notebookappmanager ]; then
+            first=$(cat /tmp/editor.pid)
+            # Ask KFX to save and close before another notebook is opened.
+            k lipc-set-prop com.lab126.notebookappmanager invokeAction KPP_EXIT_STANDALONE_NOTEBOOK || continue
+            for t in 1 1 1 2 2 2 3 3; do
+                sleep "$t"
+                [ "$(cat /tmp/editor.pid)" = "$first" ] || break
+            done
+            sync
+            [ "$(cat /tmp/editor.pid)" != "$first" ] || continue
+            echo "Notebook editor closed"
+        elif [ "$id" = back ] && [ "$active" = com.lab126.booklet.reader ]; then
+            open_library
+        elif [ "$id" = back ]; then
+            k lipc-set-prop -i com.lab126.appmgrd backward 1
+        fi
+        [ "$id" != back ] || continue
+        # All three fields are individually validated in the display bridge.
+        nb="$id!!notebook"
+        file="$us/.notebooks/$nb/nbk"
+        uri="app://com.lab126.notebookappmanager?NotebookId=$nb&CurrentPage=0&TotalPages=1&TemplateId=$paper&NotebookName=$title"
+        wait_editor || continue
+        if [ ! -e "$file" ]; then
+            first=$(cat /tmp/editor.pid)
+            k lipc-set-prop com.lab126.appmgrd start "$uri&ActionType=CREATE" || continue
+            # The offline sync provider may decline the initial activation
+            # after KFX has created the nbk. Only reopen an existing file,
+            # and only if a fresh editor has replaced the creating process.
+            for t in 1 1 1 2 2 2 2 2 2 2 2 2 2 2; do
+                sleep "$t"
+                [ "$(cat /tmp/editor.pid)" = "$first" ] || break
+            done
+            [ -s "$file" ] && [ "$(cat /tmp/editor.pid)" != "$first" ] && wait_editor || continue
+        fi
+        k lipc-set-prop com.lab126.appmgrd start "$uri&ActionType=OPEN"
+    done
+}
+(
+    checks=0
+    until [ "$(k /usr/bin/lipc-get-prop -i com.lab126.kaf frameworkStarted 2>/dev/null)" = 1 ]; do
+        checks=$((checks+1))
+        if [ "$checks" = 90 ]; then
+            echo "Timeout waiting for the stock Java framework"
+            exit 1
+        fi
+        sleep 2
+    done
+    echo "Stock Java framework ready"
+    for name in kppmainapp kppstore kpp_home_default_app standalonenotebook; do
+        k /usr/bin/register /app/registry/$name.install
+    done
+    touch /tmp/kppmainapp_started
+    if [ "$(k /usr/bin/devcap-get-feature -a fastmetrics)" != 0 ]; then
+        start metrics /bin/nice -n 15 /usr/bin/fastmetrics
+    fi
+    if [ "$profile" = 1 ]; then
+        # Select the stock offline notebook UX only after powerd and Java
+        # have started in normal mode. Keep the retail carousel, idle reset
+        # and network setup out of this guest.
+        k lipc-set-prop -i com.lab126.powerd preventScreenSaver 1 || fail "Profile power mode"
+        echo '{"activeProfileId":"LOCALREADER01","members":[{"directedId":"LOCALREADER01","firstName":"Reader","householdRole":"ADULT","email":""}]}' >/state/local/java/prefs/household.json
+        [ ! -L "$us/JAVA_DEMO_ENABLE" ] && touch "$us/JAVA_DEMO_ENABLE" || fail "Notebook mode"
+        touch /state/local/system/DEMO_MODE
+    fi
+    run_editor &
+    notebook_launcher &
+    start kfxview /bin/su framework -c 'exec kfxview'
+    start scanner /bin/su framework -c "exec scanner -m $(k /usr/bin/devcap-get-feature -a multifolder)"
+    start indexer /bin/nice -n 19 /app/bin/KindleDocumentIndexerService
+    # Home can initialize while the scanner waits for the data volume.
+    start home /app/bin/KPPMainApp
+    for t in 1 1 2 2 3 4 5; do
+        sleep "$t"
+        if [ "$(k lipc-get-prop -i com.lab126.volumd userstoreIsAvailable 2>/dev/null)" = 1 ] &&
+           k lipc-probe com.lab126.scanner 2>/dev/null | grep -qw doFullScan &&
+           k lipc-set-prop -i com.lab126.scanner doFullScan 1; then
+            echo "Library scan requested"
+            break
+        fi
+    done
+    # A busy host can take over two minutes to start KPP. Check often
+    # enough to open Home promptly, including after a slow cold start.
+    checks=0
+    while :; do
+        [ "$checks" -lt 100 ] || fail "Home service timeout"
+        checks=$((checks+1))
+        sleep 3
+        if k /usr/bin/lipc-probe com.lab126.KPPMainApp 2>/dev/null | grep -qw load; then
+            echo "KPP service ready"
+            k /usr/bin/register /app/registry/kpp_home_default_app.install
+            if [ "$profile" = 1 ]; then
+                k /usr/bin/lipc-set-prop -i com.lab126.appmgrd startdefault 0
+                k sqlite3 -bail /var/local/ksdk.content.db </catalog.sql || fail "Offline notebook catalog"
+                touch /tmp/catalog_ready
+                check_creates
+                echo "Offline notebook catalog ready"
+            else
+                open_library
+            fi
+            break
+        fi
+    done
+    # The service can answer before the first window becomes active.
+    # Capture the actual transition instead of sampling once after 7 s.
+    for t in 1 1 2 3 4 5 6 8 10 10; do
+        active=$(k /usr/bin/lipc-get-prop -s com.lab126.appmgrd activeApp)
+        [ "$active" = com.lab126.KPPMainApp ] && break
+        sleep "$t"
+    done
+    echo "Active application $active"
+    view=$(k /usr/bin/lipc-get-prop -s com.lab126.appmgrd activeView)
+    if [ -n "$view" ]; then echo "Active view $view"; fi
+    LC_ALL=C xwininfo -root -tree | grep -E 'APPID:KPP-(HOME|LIBRARY)|L:C_N:(bottomBar|searchBar|titleBar)'
+    # Report status without logging private filenames or book contents.
+    count=$(k /usr/bin/sqlite3 -readonly /var/local/cc.db "SELECT count(*) FROM Entries WHERE p_location LIKE '/mnt/us/documents/%' AND p_isVisibleInHome=1;")
+    if [ -n "$count" ]; then echo "Local documents in catalog: $count"; fi
+    if k lipc-probe com.lab126.notebookappmanager 2>/dev/null | grep -qw go; then
+        echo "Stock notebook service ready"
+    fi
+) &
+echo "Guest supervisor ready"
+case " $(cat /proc/cmdline) " in
+    *" lab.console=1 "*) exec setsid cttyhack sh -i ;;
+esac
+while :; do sleep 60; done

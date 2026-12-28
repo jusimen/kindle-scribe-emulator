@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kindle Home · Scribe Emulator</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/viewer.css">
+  <script defer src="/viewer.js"></script>
+  <script defer src="/notebooks.js"></script>
+</head>
+<body data-mode="library">
+  <header>
+    <img alt="" src="/mark.svg" width="34" height="34">
+    <h1>Scribe Emulator</h1>
+    <span class="divider"></span>
+    <span id="status" role="status">Connecting</span>
+    <div class="actions">
+      <button id="back" class="outline" aria-label="Back to the previous Kindle screen" title="Back · Save and close a notebook" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg>
+        <span>Back</span>
+      </button>
+      <button id="notebooks" class="outline" aria-haspopup="dialog" aria-controls="notebook-dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="3" width="16" height="18" rx="2"/>
+          <path d="M8 3v18m4-13h4"/>
+        </svg>
+        Local notebooks
+      </button>
+      <button id="pen" aria-pressed="false" title="Turn Pen on to write and off to tap controls">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m3 21 1.4-5.3L16.8 3.3a2.1 2.1 0 0 1 3 0l.9.9a2.1 2.1 0 0 1 0 3L8.3 19.6 3 21Zm11-15 4 4"/>
+        </svg>
+        Pen
+      </button>
+      <button id="zoom" aria-pressed="false" disabled>Zoom in</button>
+      <label><input id="auto" type="checkbox" checked aria-label="Auto-refresh"> <b>Auto<span>-refresh</span></b></label>
+      <button class="outline" aria-label="Refresh display" id="refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 11a9 9 0 0 1 15-6l3 3m0-5v5h-5m5 5a9 9 0 0 1-15 6l-3-3m0 5v-5h5"/>
+        </svg>
+        <span>Refresh</span>
+      </button>
+    </div>
+  </header>
+  <main>
+    <canvas id="view" width="1860" height="2480" hidden aria-label="Live Kindle Scribe display"></canvas>
+    <svg id="pen-feedback" viewBox="0 0 1860 2480" aria-hidden="true"></svg>
+    <section id="empty" role="status">
+      <h2>Starting Kindle Home</h2>
+      <p>Starting the virtual Scribe can take several minutes. Leave this tab open.</p>
+    </section>
+  </main>
+  <span id="tap-feedback" aria-hidden="true"></span>
+  <footer>
+    <strong>Kindle Home · 5.20.1</strong>
+    <span>QEMU ARM</span>
+    <span>Offline</span>
+    <span class="details">1860 × 2480</span>
+    <span class="details" id="hint" hidden>Touch, mouse or pen · Pointer input</span>
+    <span id="launch-feedback" role="status"></span>
+  </footer>
+  <dialog id="notebook-dialog" aria-labelledby="notebook-title" aria-describedby="notebook-intro">
+    <div class="bar">
+      <h2 id="notebook-title">Local notebooks</h2>
+      <button id="close-notebooks" aria-label="Close local notebooks">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+      </button>
+    </div>
+    <p id="notebook-intro">Open a notebook in the Kindle editor or start one with blank paper. A new notebook can take up to 40 seconds to open.</p>
+    <div id="notebook-list" aria-label="Open a notebook" role="group"></div>
+    <form id="new-notebook" method="dialog">
+      <label for="notebook-name">New notebook</label>
+      <input id="notebook-name" name="name" required maxlength="36" placeholder="Notebook name"
+             pattern="(?=.*\S)[A-Za-z0-9 \-]+" title="Use 1–36 letters A–Z, digits, spaces or hyphens. Include at least one non-space character."
+             autocomplete="off" aria-describedby="name-help" autofocus>
+      <small id="name-help">Use up to 36 letters (A–Z), digits, spaces or hyphens.</small>
+      <p id="notebook-error" role="alert"></p>
+      <button class="solid" type="submit">Create and open</button>
+    </form>
+    <p class="pen-help">Turn <b>Pen</b> on to write and off to use Kindle tools. Choose <b>Back</b> above the screen to save and close.</p>
+  </dialog>
+</body>
+</html>

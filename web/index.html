@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fafbf9">
+  <title>Scribe Emulator</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#screen">Skip to device</a>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M5.5 9h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M5.5 12h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M8 15.3h8"/></symbol>
+    <symbol id="camera" viewBox="0 0 24 24"><path d="M2 9a2 2 0 0 1 2-2h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="restart" viewBox="0 0 24 24"><path d="M3.3 10a9 9 0 1 1 1.4 7M3.3 4v6h6"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-8H9v8H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="power" viewBox="0 0 24 24"><path d="M12 2v10M6 5.5a9 9 0 1 0 12 0"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 15-6l3 3m0-5v5h-5m5 5a9 9 0 0 1-15 6l-3-3m0 5v-5h5"/></symbol>
+    <symbol id="contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18z"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M10 4v6H4m16 0h-6V4M4 14h6v6m4 0v-6h6"/></symbol>
+    <symbol id="device" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M10 18.5h4"/></symbol>
+    <symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h5"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+  </svg>
+
+  <header>
+    <img alt="" src="/mark.svg" width="34" height="34">
+    <h1>Scribe Emulator</h1>
+    <span class="divider"></span>
+    <span id="status" role="status">Starting</span>
+    <div class="actions">
+      <button id="help" aria-label="Keyboard shortcuts"><svg><use href="#keyboard"/></svg><span>Shortcuts</span></button>
+      <button id="capture" class="outline" aria-label="Save screenshot"><svg><use href="#camera"/></svg><span>Screenshot</span></button>
+      <button id="reboot" class="solid" aria-label="Restart emulator"><svg><use href="#restart"/></svg><span>Restart</span></button>
+    </div>
+  </header>
+
+  <main>
+    <div id="viewport">
+      <div id="stage">
+        <div id="scribe">
+          <div class="rim"></div>
+          <div class="glass">
+            <canvas tabindex="0" id="screen" width="1860" height="2480" aria-label="Kindle Scribe display"></canvas>
+            <canvas id="ink" width="1860" height="2480" aria-hidden="true"></canvas>
+          </div>
+          <div class="stylus" aria-hidden="true"><i></i></div>
+        </div>
+      </div>
+    </div>
+    <nav aria-label="Device controls" id="tools">
+      <button data-event="power" aria-label="Sleep or wake"><svg><use href="#power"/></svg></button>
+      <hr>
+      <button data-event="home" aria-label="Home"><svg><use href="#home"/></svg></button>
+      <button data-event="back" aria-label="Back"><svg><use href="#back"/></svg></button>
+      <hr>
+      <button data-event="refresh" aria-label="Full refresh"><svg><use href="#refresh"/></svg></button>
+      <button id="display" aria-label="E-ink display"><svg><use href="#contrast"/></svg></button>
+      <hr>
+      <button id="focus" aria-label="Focus mode"><svg><use href="#expand"/></svg></button>
+    </nav>
+    <div id="error" hidden role="alert">
+      <strong>Display unavailable</strong>
+      <p></p><button class="solid" id="retry">Reconnect</button>
+    </div>
+  </main>
+
+  <footer>
+    <div class="spec"><svg><use href="#device"/></svg>Kindle Scribe</div>
+    <span class="divider"></span><span class="details">1860 × 2480</span>
+    <span class="divider"></span><span class="details" id="depth">8-bit grayscale</span>
+    <span class="divider"></span><div class="spec details"><svg><use href="#chip"/></svg>ARMv7</div>
+    <div class="zoom">
+      <button id="out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
+      <button id="fit" title="Fit device to window">Fit</button>
+      <button id="in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
+    </div>
+    <span class="divider"></span>
+    <button id="inspect" aria-expanded="false" aria-controls="inspector"><svg><use href="#terminal"/></svg>Inspector</button>
+  </footer>
+
+  <aside id="inspector" hidden>
+    <div class="bar"><h2>Inspector</h2><button aria-label="Close inspector"><svg><use href="#close"/></svg></button></div>
+    <dl><dt>Board</dt><dd>QEMU virt · demo</dd><dt>CPU</dt><dd>Cortex-A7</dd>
+      <dt>Guest memory</dt><dd>64 MiB</dd><dt>Surface</dt><dd id="surface"></dd>
+      <dt>Screen</dt><dd id="scene"></dd><dt>Pointer</dt><dd id="position">—</dd></dl>
+    <div class="bar"><h3>Input log</h3><button id="clear">Clear</button></div>
+    <ol id="events"></ol>
+  </aside>
+
+  <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+    <div class="bar"><h2 id="shortcuts-title">Keyboard shortcuts</h2><button aria-label="Close"><svg><use href="#close"/></svg></button></div>
+    <dl>
+      <dt>Go home</dt><dd><kbd>H</kbd></dd>
+      <dt>Go back</dt><dd><kbd>Esc</kbd></dd>
+      <dt>Turn page</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+      <dt>Sleep or wake</dt><dd><kbd>P</kbd></dd>
+      <dt>Full refresh</dt><dd><kbd>R</kbd></dd>
+      <dt>Save screenshot</dt><dd><kbd>S</kbd></dd>
+      <dt>Focus mode</dt><dd><kbd>F</kbd></dd>
+      <dt>Inspector</dt><dd><kbd>I</kbd></dd>
+      <dt>Zoom out, in or fit</dt><dd><kbd>−</kbd> <kbd>+</kbd> <kbd>0</kbd></dd>
+      <dt>Show shortcuts</dt><dd><kbd>?</kbd></dd>
+    </dl>
+  </dialog>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="bar"><h2 id="panel-title">E-ink display</h2><button aria-label="Close"><svg><use href="#close"/></svg></button></div>
+    <label>Grayscale<select id="levels"><option value="255">8-bit · 256 shades</option><option value="15">4-bit · 16 shades</option><option value="1">1-bit · Black and white</option></select></label>
+    <label>Ghosting<input type="checkbox" id="ghost"></label>
+    <label>Flash on page turn<input type="checkbox" id="flash"></label>
+    <p>These effects approximate the panel. Screenshots always use the original 8-bit framebuffer.</p>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

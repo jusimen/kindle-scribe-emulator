@@ -1,0 +1,11 @@
+# Exclude local images and storage even if someone force-adds them.
+/build export-ignore
+/stock/originals export-ignore
+/stock/work export-ignore
+/stock/local export-ignore
+*.elf export-ignore
+*.bin export-ignore
+*.img export-ignore
+*.pem export-ignore
+*.key export-ignore
+.env export-ignore

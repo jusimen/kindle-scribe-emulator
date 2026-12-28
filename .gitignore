@@ -1,0 +1,13 @@
+/build/
+__pycache__/
+.DS_Store
+.env
+*.elf
+*.bin
+*.img
+*.pem
+*.key
+
+/stock/originals/
+/stock/work/
+/stock/local/

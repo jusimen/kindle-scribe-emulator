@@ -4,7 +4,7 @@ Run the original Kindle Scribe 5.20.1 Home, Library and Notebooks applications o
 
 ## Start Stock Home
 
-With the [verified local files](stock/README.md#required-local-inputs) in place, double-click **[Start Stock Home.command](Start%20Stock%20Home.command)**. From a terminal, run `make run` and open [the viewer](http://127.0.0.1:8766/). Both launch the same offline profile. A cold boot can take several minutes. Leave the terminal open and use Control-C to stop the guest.
+With the [verified local files](stock/README.md#required-local-inputs) in place, double-click **[Start Stock Home.command](Start%20Stock%20Home.command)**. From a terminal, run `make run` and open [the viewer](http://127.0.0.1:8766/). Both launch the same offline profile. Double-click the launcher again to reopen the running viewer without rebooting the guest. A cold boot can take several minutes. Leave the terminal open and use Control-C to stop the guest.
 
 The host needs Python 3.11+, OpenSSL and `qemu-system-arm`. The source package excludes the Kindle images, device capture, generated boot files and personal data. A fresh checkout needs these [setup steps](stock/README.md#required-local-inputs) before it can boot.
 

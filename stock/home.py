@@ -1,6 +1,7 @@
 """Start the offline guest with its own local web viewer."""
 import argparse
 import contextlib
+import errno
 import fcntl
 import os
 import shutil
@@ -8,6 +9,7 @@ import signal
 import subprocess
 import tempfile
 import webbrowser
+from http.client import HTTPConnection, HTTPException
 from http.server import ThreadingHTTPServer
 
 from . import baseline, guest, local, notebooks, viewer
@@ -50,6 +52,27 @@ def virtual_machine(*, profile=False):
                 store.acknowledge(boot_log)
 
 
+def running_viewer(port, profile):
+    # A busy port alone could be another app or a different checkout.
+    try:
+        with (guest.WORK / "guest.lock").open("rb") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                return False
+        with contextlib.closing(HTTPConnection("127.0.0.1", port, timeout=3)) as client:
+            client.request("GET", "/")
+            response = client.getresponse()
+            mode = b'profile' if profile else b'library'
+            page = response.read(8192)
+            return (response.status == 200 and b"<title>Kindle Home" in page
+                    and b'<body data-mode="' + mode + b'">' in page)
+    except (OSError, HTTPException):
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8766)
@@ -58,7 +81,19 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
-    with ThreadingHTTPServer(("127.0.0.1", args.port), viewer.Handler) as http, virtual_machine(profile=args.profile) as vm:
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), viewer.Handler)
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE:
+            raise
+        if not running_viewer(args.port, args.profile):
+            raise SystemExit(f"Port {args.port} is busy. Check the running emulator or close the app using this port.") from None
+        url = f"http://127.0.0.1:{args.port}/"
+        print(f"Stock viewer already running at {url}")
+        if args.open:
+            webbrowser.open(url)
+        return
+    with server as http, virtual_machine(profile=args.profile) as vm:
         http.display = viewer.Display()
         http.profile = args.profile
         storage = local.ROOT / "profile" if args.profile else local.ROOT

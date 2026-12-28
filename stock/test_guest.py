@@ -1,4 +1,6 @@
 """Check stock guest isolation, launch settings and local storage."""
+import errno
+import fcntl
 import os
 import sqlite3
 from pathlib import Path
@@ -7,6 +9,42 @@ import unittest
 from unittest.mock import patch
 
 from . import guest, viewer, check_home, home, local
+
+
+class LauncherTests(unittest.TestCase):
+    def setUp(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(guest, "WORK", work))
+        self.lock = self.enterContext((work / "guest.lock").open("a"))
+        fcntl.flock(self.lock, fcntl.LOCK_EX)
+        self.enterContext(patch("sys.argv", ["stock.home", "--profile", "--open"]))
+        self.enterContext(patch.object(home, "ThreadingHTTPServer", side_effect=OSError(errno.EADDRINUSE, "busy")))
+        self.enterContext(patch.object(home, "signal"))
+        self.enterContext(patch.object(os, "umask"))
+        self.browser = self.enterContext(patch.object(home.webbrowser, "open"))
+        self.vm = self.enterContext(patch.object(home, "virtual_machine"))
+        self.client = self.enterContext(patch.object(home, "HTTPConnection")).return_value
+        self.response = self.client.getresponse.return_value
+        self.response.status = 200
+
+    def test_relaunch_opens_existing_home_without_booting(self):
+        self.response.read.return_value = viewer.FILES["/"][0].read_bytes().replace(b'data-mode="library"', b'data-mode="profile"')
+        home.main()
+        self.browser.assert_called_once_with("http://127.0.0.1:8766/")
+        self.vm.assert_not_called()
+
+    def test_busy_port_rejects_other_apps_and_library(self):
+        for page in (b"other app", viewer.FILES["/"][0].read_bytes()):
+            self.response.read.return_value = page
+            with self.assertRaisesRegex(SystemExit, "Port 8766 is busy"):
+                home.main()
+        self.browser.assert_not_called()
+        self.vm.assert_not_called()
+
+    def test_without_guest_lock_does_not_contact_listener(self):
+        fcntl.flock(self.lock, fcntl.LOCK_UN)
+        self.assertFalse(home.running_viewer(8766, True))
+        self.client.request.assert_not_called()
 
 
 class GuestTests(unittest.TestCase):

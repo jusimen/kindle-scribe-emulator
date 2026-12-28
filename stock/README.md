@@ -10,25 +10,33 @@ The emulator checks for a specific 5.20.1 capture. To reuse a verified setup in 
 - `stock/work/ota/` holds the extracted manifest, payloads and detached signatures.
 - `stock/work/kernel/identity/zImage`, `stock/work/display.cpio.gz` and `stock/work/fonts.tar` are generated locally. Reuse trusted local outputs or follow [the build steps](#rebuild-if-needed).
 
-Run `make stock-verify` from the repository root. A generic update file alone cannot satisfy the device capture checks. Leave `stock/local/` empty for a new profile. Each checkout creates its own user disk.
+Run [`make stock-verify`](../docs/commands.md#stock-verify) from the repository root. Then follow the [Stock Home quick start](../README.md#start-stock-home).
 
 ## Run Kindle Home on this Mac
 
-Open **[Start Stock Home.command](../Start%20Stock%20Home.command)** or run `make stock-home` from the repository root. The launcher verifies the original images before starting QEMU. Visit [the live viewer](http://127.0.0.1:8766/) and leave the launcher terminal running. A cold start can take several minutes, especially on a busy Mac. Closing the tab leaves the guest running so you can reopen the viewer without rebooting. Press Control-C in the terminal to stop the guest.
+Follow the [Stock Home quick start](../README.md#start-stock-home). The reader instructions below use the [offline profile](../README.md#offline-profile).
 
 ### Home and Library
 
-**Offline Reader** is a fictitious local profile for the stock Home and Notebooks screens. Tap **Done** on the navigation tip if it appears. Home can briefly show “Refreshing your Home content” before displaying **Your recent items**. The guest has only loopback networking. No Amazon account, physical Kindle, cloud library, store, sync or online recommendations are connected. Some online controls are still visible. Leave them unused.
+1. Stop the emulator with **Control-C** in the launcher terminal.
+2. Put DRM-free TXT, MOBI or PDF files directly in `stock/local/profile/books/` from the repository root. Start with a UTF-8 text file to check the import.
+3. [Start Home](../README.md#start-stock-home) and open **Library**. Give the scanner time to list the new titles. Tap a cover to read.
+4. Tap the left or right edge to turn pages. Tap near the top for reading controls. Use the viewer’s **Back** arrow to return to Library.
 
-1. Open **The Moonlit Library**, an original story installed on a new virtual disk. Dismiss the first-use tip if it appears. Tap the right or left side of a page to turn it. Tap near the top to show reading controls. Use the viewer's **Back** arrow to return to Library.
-2. To import your own DRM-free files, put them directly in `local/profile/books/` on this Mac and restart the launcher. New TXT, MOBI and PDF files are copied into the guest at boot. The stock scanner and reader handle format support. Plain UTF-8 text is the tested format. A copied file may take time to appear.
-3. Imports are one way. The guest can only see the copies. Each name is imported once, so give a revised file a new name. The limit per startup is 128 new files of up to 32 MiB each, totaling at most 64 MiB. Subdirectories and hidden files are skipped. Links are rejected.
+The guest imports a copy of each filename once. Give a revised book a new filename. Each boot accepts up to 128 new files, 32 MiB per file and 64 MiB total. The importer skips hidden files and directories and rejects links. The stock reader determines which files it can open.
 
 ### Native notebooks
 
+Use the [Stock Home disk](../README.md#two-user-disks) for these steps.
+
+| Open the creation menu | Name the notebook and pick a template |
+| :---: | :---: |
+| [![Notebooks tab with Create notebook and Create folder under the plus button](../docs/images/notebooks.png)](../docs/images/notebooks.png) | [![Kindle keyboard, notebook name, template picker and Create button](../docs/images/create-notebook.png)](../docs/images/create-notebook.png) |
+
 1. Tap **Notebooks** in the Kindle bottom bar, then **+** and **Create notebook**.
 2. Enter a name on the Kindle keyboard, choose a template, and tap **Create**. Allow the offline editor to finish saving the new file and restart. Dismiss any first-use tip. When the list returns, select the cover to open it. If the editor is still starting, try the same cover again.
-3. Switch **Pen** on for handwriting. Turn it off before tapping the eraser, toolbar or other controls. Select the viewer's **Back** arrow and wait until the notebook list returns before stopping the guest.
+3. Switch **Pen** on in the [browser viewer](../README.md#browser-viewer) and write on the page. Turn it off before tapping the eraser or other controls.
+4. Select **Back** in the viewer. Wait until the notebook list returns before stopping the guest.
 
 Use **Zoom in** for a larger page. Pen input uses a simulated Wacom digitizer with fixed pressure. Choose **Dismiss** if Kindle offers to set a passcode. Quitting with an open notebook risks losing recent edits.
 
@@ -36,17 +44,19 @@ The template picker is original, but the selected template may not survive offli
 
 ### Local storage
 
-`local/profile/userstore.img` is a private 2 GiB sparse ext4 volume. It holds local files and the original editor’s pages, plus the KPP databases under `.offline`. Other system settings and logs are temporary. Stop the VM before backing up [local](local/). Keep the backup private. Only new disk images are initialized. Mount errors never trigger formatting.
+To back up both [user disks](../README.md#two-user-disks), close any notebook with **Back**, wait for the list, then stop the guest. Copy the entire `stock/local/` directory to a private location.
 
-To return to the **previous Library and local notebook launcher**, stop the VM and run `make stock-library`. That mode uses `local/userstore.img`, `local/books/` and `local/notebooks.json`. Its **Notebooks** shortcuts open the viewer's own list, backed by the original KFX editor. There is no migration or sharing between the two disks. Use the same mode that created a notebook to reopen it.
+The Home disk is a 2 GiB sparse ext4 volume. It holds your books and notebook pages. The catalog databases live in its `.offline` directory. Other system settings and logs are temporary. Only new disk images are initialized. Mount errors never trigger formatting.
+
+[Separate Library mode](../README.md#open-the-separate-library) keeps its book inbox in `stock/local/books/` and its notebook index in `stock/local/notebooks.json`. Its viewer list opens pages in the original Kindle editor. The disks do not share or migrate content.
 
 ### Interaction checks
 
-Run `make stock-check` from a second terminal to verify the mounted Home hash, user disk, scanner, catalog, notebook service, app manager, initial Home or Library window and a live, nonempty frame. The guest reports KPP window identifiers in `work/home-boot.log`. Compare the `APPID:KPP-HOME` and `APPID:KPP-LIBRARY` entries as the same application window changes views. The browser waits for the selected mode’s first window and the profile catalog when applicable and requires a mapped KPP or KFXReader window covering most of the display.
+Run [`make stock-check`](../docs/commands.md#stock-check) from a second terminal to verify the mounted Home hash, user disk, scanner, catalog, notebook service, app manager, initial Home or Library window and a live, nonempty frame. The guest reports KPP window identifiers in `work/home-boot.log`. Compare the `APPID:KPP-HOME` and `APPID:KPP-LIBRARY` entries as the same application window changes views. The browser waits for the selected mode’s first window and the profile catalog when applicable and requires a mapped KPP or KFXReader window covering most of the display.
 
-Run `make stock-timings` with the screen still to compare 20 full captures and 20 automatic refreshes over localhost. It reports the median time per request, skipped images and bytes received. These numbers measure display delivery only. The Kindle application also needs time to process a tap and render its next screen. `make test` exercises the host and guest protocols. `make stock-viewer-test` uses Node.js to test the browser timers and input queue without a running guest.
+Run [`make stock-timings`](../docs/commands.md#stock-timings) with the screen still to compare 20 full captures and 20 automatic refreshes over localhost. It reports the median time per request, skipped images and bytes received. These numbers measure display delivery only. The Kindle application also needs time to process a tap and render its next screen. For tests without a VM, see the [test commands](../docs/commands.md#test).
 
-Run `make stock-windows-test` on a separate virtual display using the local `scribe-x-arm:bookworm` Docker image. It checks full and partial repaints, pen updates, keyboard focus after closing dialogs, and notebook controls. To check typing in the viewer, tap **Search Kindle** with **Pen** off, enter a few letters on the Kindle keyboard, then tap Backspace. The keyboard should stay open until you dismiss it.
+Run [`make stock-windows-test`](../docs/commands.md#stock-windows-test) on a separate virtual display using the local `scribe-x-arm:bookworm` Docker image. It checks full and partial repaints, pen updates, keyboard focus after closing dialogs, and notebook controls. To check typing in the viewer, tap **Search Kindle** with **Pen** off, enter a few letters on the Kindle keyboard, then tap Backspace. The keyboard should stay open until you dismiss it.
 
 ### Responsiveness
 
@@ -64,7 +74,7 @@ The original ARM `/app/bin/KPPMainAppV2` and its Hermes bundle come from the rea
 
 The [reader fixture](runtime/reader.lua) publishes read-only display values on the guest's LIPC bus. The native registration daemon still starts for Java dependencies. It has no credentials, and its own account state can differ from the display profile. After normal power and Java startup the supervisor enables the built-in offline notebook screens using the firmware's Java demo option. This keeps KPP's retail carousel and its session reset out of the viewer. Cloud notebook sync is unavailable. The [local catalog rule](runtime/catalog.sql) holds a newly created notebook entry during the initial offline rollback. The supervisor checks for a nonempty local notebook before marking the entry complete. It leaves the sync status pending. KPP handles tab taps, the creation menu and notebook list, and KFXReader handles pages and ink.
 
-[Offline navigation](runtime/offline.h) selects **Cancel** on recognized cloud registration prompts, including the one Library can show when returning from a book. The bridge checks the Kindle window, the dialog geometry and the rendered message and button. These checks are specific to the English 5.20.1 Scribe display. If the dialog changes, the bridge leaves it for you to handle. Only `make stock-library` routes notebook taps to the host launcher.
+[Offline navigation](runtime/offline.h) selects **Cancel** on recognized cloud registration prompts, including the one Library can show when returning from a book. The bridge checks the Kindle window, the dialog geometry and the rendered message and button. These checks are specific to the English 5.20.1 Scribe display. If the dialog changes, the bridge leaves it for you to handle. Only [`make stock-library`](../docs/commands.md#stock-library) routes notebook taps to the host launcher.
 
 [The compatibility kernel](kernel/) is a separately built ARMv7 Linux guest using Binder protocol 7. It supplies simulated board information, a fictitious serial and a linear 8-bit framebuffer. The virtual battery is fixed at 85%. The Mac launcher runs QEMU with a read-only system disk, a virtual user disk, no host shares and no external network. The stock connection manager has only loopback available. Local services may report missing hardware, offline and unregistered-account errors. The original Kindle kernel has a separate boot test below.
 
@@ -72,7 +82,7 @@ The firmware's Awesome window manager stalled during physical display initializa
 
 ### Rebuild if needed
 
-The generated kernel, boot archive and font index are local to `stock/work/`. With the existing images present, normal use requires Python 3.11+, OpenSSL and `qemu-system-arm`. Rebuilding also requires Docker, the local tool image described below, and network access to Debian packages. Run `make stock-build` from the repository root. The kernel build boots a separate test guest to check Binder, 32-bit time calls, the simulated board and framebuffer. `work/kernel/identity/probe.log` records the result. The font cache comes from the firmware's own ARM fontconfig tool inside a disposable offline container.
+The generated kernel, boot archive and font index are local to `stock/work/`. In addition to the [host requirements](../README.md#quick-start), rebuilding requires Docker, the local tool image described below, and network access to Debian packages. Run [`make stock-build`](../docs/commands.md#stock-build) from the repository root. The kernel build boots a separate test guest to check Binder, 32-bit time calls, the simulated board and framebuffer. `work/kernel/identity/probe.log` records the result. The font cache comes from the firmware's own ARM fontconfig tool inside a disposable offline container.
 
 ## What came from where
 
@@ -91,15 +101,7 @@ The SHA-256 of both Home bundles is `44e55c15e260c0327e27694a8e853ab88807cc7c400
 
 ## Run the checks
 
-From the repository root, run the targets individually.
-
-| Command | Expected result on this Mac |
-| --- | --- |
-| `make run` or `make stock-home` | Opens the stock Home screen with the offline profile and native notebook list. |
-| `make stock-library` | Opens the previous user disk with Library and the host notebook launcher. |
-| `make stock-verify` | Checks local hashes, inventory and signatures. Requires Python 3.11+ and OpenSSL. |
-| `make stock-boot` | Runs the unmodified guest for up to six seconds. Saves selected early kernel messages to `work/stock-boot.log`. Returns a failure while a stock boot remains unconfirmed. |
-| `make stock-userspace` | Runs stock binaries through QEMU user mode inside a disposable, offline Linux container. Compares version files and Home. Checks for an X11 window. This earlier diagnostic lacks a Binder driver and is expected to time out. See `work/stock-userspace.log`. |
+Use the [command reference](../docs/commands.md) to choose a check. For a running emulator, see [interaction checks](#interaction-checks). For the device kernel, see the [separate original kernel test](#separate-original-kernel-test).
 
 **Verification caveat.** Both SP01 signing envelopes and all nine detached SHA-256 signatures verified with the production public key included in the downloaded root filesystem. This tests internal consistency. The key was not independently pinned to the physical device. The legacy MD5 entry for the auxiliary `data.stgz` differs from the raw file, although its signatures verify. Its contents are excluded from all runtime tests. The boot image and compressed root filesystem matched the listed checksums. No package was installed, re-signed or sent to the Kindle.
 

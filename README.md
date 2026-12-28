@@ -1,23 +1,74 @@
 # Kindle Scribe emulator
 
-Run the original Kindle Scribe 5.20.1 Home, Library and Notebooks applications offline on a Mac. QEMU boots a Linux compatibility kernel with a read-only Kindle system image. The browser shows the guest display and sends taps and pen strokes back to the guest.
+Read a book, write in a notebook, or test a change to the Kindle interface on your Mac. The emulator runs the original Kindle Scribe 5.20.1 applications offline and shows their display in your browser.
 
-## Start Stock Home
+[Quick start](#quick-start) · [Learn](#learn) · [Guides](#guides) · [Reference](docs/commands.md)
 
-With the [verified local files](stock/README.md#required-local-inputs) in place, double-click **[Start Stock Home.command](Start%20Stock%20Home.command)**. From a terminal, run `make run` and open [the viewer](http://127.0.0.1:8766/). Both launch the same offline profile. Double-click the launcher again to reopen the running viewer without rebooting the guest. A cold boot can take several minutes. Leave the terminal open and use Control-C to stop the guest.
+| Home | Reader | Notebook |
+| :---: | :---: | :---: |
+| [![Home with The Moonlit Library under Your recent items](docs/images/home.png)](docs/images/home.png) | [![Opening page of The Moonlit Library in the Kindle reader](docs/images/reader.png)](docs/images/reader.png) | [![A handwritten hello on a saved page with the Kindle pen toolbar](docs/images/handwriting.png)](docs/images/handwriting.png) |
 
-The host needs Python 3.11+, OpenSSL and `qemu-system-arm`. The source package excludes the Kindle images, device capture, generated boot files and personal data. A fresh checkout needs these [setup steps](stock/README.md#required-local-inputs) before it can boot.
+## Quick start
 
-See the [reader guide](stock/README.md#run-kindle-home-on-this-mac) for book imports, notebooks, the separate Library disk and offline limitations.
+**A fresh checkout needs private Kindle files.** The source ZIP excludes the firmware, device capture and generated boot files. Restore the [required local inputs](stock/README.md#required-local-inputs) first. An update package alone is insufficient.
 
-## Fork and test
+You need Python 3.11+, OpenSSL and `qemu-system-arm` on your Mac. Run terminal commands from the repository root.
 
-Clone this repository or unpack the source ZIP into a new project. Keep the originals in `stock/originals/` and start each fork with an empty `stock/local/` for an independent user disk.
+### Start Stock Home
 
-- Edit [guest startup](stock/runtime/init) to change which services run. [guest.py](stock/guest.py) assembles the boot archive at launch.
-- Edit the [viewer](stock/viewer/) and [base styles](web/style.css) for browser controls. [viewer.py](stock/viewer.py) handles display updates and input.
-- For kernel or native bridge changes, follow the [rebuild instructions](stock/README.md#rebuild-if-needed).
+1. Double-click [**Start Stock Home.command**](Start%20Stock%20Home.command) in Finder. To launch from Terminal instead, run [`make run`](docs/commands.md#run) and open [the viewer](http://127.0.0.1:8766/).
+2. Leave the terminal open. The first boot can take several minutes. Tap **Done** if a navigation tip appears.
+3. On a new [offline profile](#offline-profile), open **The Moonlit Library** under **Your recent items**. Tap the right edge to turn the page.
 
-Run `make test` for the Python checks and `make stock-viewer-test` for the Node.js checks. Both work without Kindle files. With Home running, use `make stock-check` to verify the live display, catalog and notebook services.
+Closing the tab leaves the emulator running. Double-click the launcher again to reopen it. Press **Control-C** in the original terminal to stop it.
 
-Run `make package` from a Git checkout to export the latest commit to `build/scribe-emulator.zip`. Review new files before committing. Local images, generated builds, books and notebooks stay outside the archive.
+### Open the separate Library
+
+Use this mode if your books or notebooks are on the [Library disk](#two-user-disks). Stop Home, run [`make stock-library`](docs/commands.md#stock-library) and open [the viewer](http://127.0.0.1:8766/). Select **Local notebooks** to open the notebook list.
+
+## Learn
+
+### Stock applications
+
+You can test the Kindle interface without writing to a physical reader. QEMU runs the original Home, reader and notebook applications from a read-only system image. A Linux compatibility kernel supplies the virtual hardware. See [what runs in the guest](stock/README.md#what-runs) and [how the files were verified](stock/README.md#what-came-from-where).
+
+### Browser viewer
+
+The browser displays the guest’s 1860 × 2480 screen. With **Pen** off, taps operate the Kindle controls. With **Pen** on, strokes go to the Kindle editor. The green trace gives immediate feedback while the editor draws the ink.
+
+### Offline profile
+
+**Offline Reader** is a local profile. You can use Home and Notebooks without signing in. The guest has no external network connection. Store links may appear, but purchases, recommendations and cloud sync are unavailable.
+
+### Two user disks
+
+Each mode saves its own books and notebooks. If an item seems to be missing, reopen the mode that created it.
+
+| Mode | Notebook list | Disk relative to the repository root |
+| --- | --- | --- |
+| [Stock Home](#start-stock-home) | Kindle **Notebooks** tab | `stock/local/profile/userstore.img` |
+| [Separate Library](#open-the-separate-library) | Viewer **Local notebooks** button | `stock/local/userstore.img` |
+
+## Guides
+
+- [Import a DRM-free book](stock/README.md#home-and-library)
+- [Create a notebook and save handwriting](stock/README.md#native-notebooks)
+- [Back up books and notebooks](stock/README.md#local-storage)
+- [Check startup, keyboard input and display latency](stock/README.md#interaction-checks)
+
+### Fork and test
+
+Start a fork with an empty `stock/local/` so it gets its own [user disks](#two-user-disks). You can run [`make test`](docs/commands.md#test) and [`make stock-viewer-test`](docs/commands.md#stock-viewer-test) before restoring any Kindle files.
+
+| To change | Start here | Try the change |
+| --- | --- | --- |
+| [Browser controls](#browser-viewer) | [Viewer files](stock/viewer/) and [base styles](web/style.css) | Reload the tab. |
+| Display updates and input | [Viewer server](stock/viewer.py) | Restart the emulator. |
+| Services that start with the [guest](#stock-applications) | [Startup script](stock/runtime/init) and [boot archive](stock/guest.py) | Restart the emulator. |
+| Virtual hardware or native display code | [Kernel](stock/kernel/) and [runtime](stock/runtime/) | [Rebuild](stock/README.md#rebuild-if-needed) and restart. |
+
+With Home running, use [`make stock-check`](docs/commands.md#stock-check) in a second terminal to verify a live frame. Commit the changes you want to share, then run [`make package`](docs/commands.md#package) to export the source ZIP.
+
+## Reference
+
+See the [command reference](docs/commands.md) for all launch, test, build and diagnostic targets. The [stock baseline](stock/README.md) records the verified files and hardware limitations.

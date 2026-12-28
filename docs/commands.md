@@ -2,7 +2,7 @@
 
 [Quick start](../README.md#quick-start) · [Learn](../README.md#learn) · [Guides](../README.md#guides)
 
-Run these [Makefile](../Makefile) targets from the repository root. Start with [the local inputs](../stock/README.md#required-local-inputs) for any target that boots or verifies Kindle software.
+Run these [Makefile](../Makefile) targets from the repository root on Linux, [Windows with WSL 2](../README.md#windows-setup) or macOS. Start with [the local inputs](../stock/README.md#required-local-inputs) for any target that boots or verifies Kindle software.
 
 ## Launch
 
@@ -12,7 +12,7 @@ Run these [Makefile](../Makefile) targets from the repository root. Start with [
 
 ### stock-home
 
-`make stock-home` runs the same [offline profile](../README.md#offline-profile) as [`make run`](#run). The [Finder launcher](../Start%20Stock%20Home.command) also opens the browser. If another app occupies the port, the launcher exits without opening that app.
+`make stock-home` runs the same [offline profile](../README.md#offline-profile) as [`make run`](#run). The [desktop launchers](../README.md#set-up-your-computer) also open the browser. If another app occupies the port, the launcher exits without opening that app.
 
 ### stock-library
 
@@ -30,7 +30,7 @@ Run these [Makefile](../Makefile) targets from the repository root. Start with [
 
 ### stock-windows-test
 
-`make stock-windows-test` checks [display updates and input](../README.md#browser-viewer) on an isolated X11 display. Docker needs the local `scribe-x-arm:bookworm` image. See [interaction checks](../stock/README.md#interaction-checks).
+`make stock-windows-test` checks [display updates and input](../README.md#browser-viewer) in the guest window manager on all three platforms. Docker builds the test image, then runs the ARM clients under QEMU on an isolated X11 display. See [interaction checks](../stock/README.md#interaction-checks).
 
 ### stock-check
 
@@ -58,7 +58,7 @@ Run these [Makefile](../Makefile) targets from the repository root. Start with [
 
 ### stock-boot
 
-`make stock-boot` tries the original device kernel for up to six seconds and saves early messages to `stock/work/stock-boot.log`. This [kernel test](../stock/README.md#separate-original-kernel-test) is expected to fail on QEMU’s virtual hardware. The [interactive guest](../README.md#stock-applications) uses a separate kernel.
+`make stock-boot` uses `qemu-system-aarch64` to try the original device kernel for up to six seconds and saves early messages to `stock/work/stock-boot.log`. This [kernel test](../stock/README.md#separate-original-kernel-test) is expected to fail on QEMU’s virtual hardware. The [interactive guest](../README.md#stock-applications) uses a separate kernel.
 
 ### stock-userspace
 

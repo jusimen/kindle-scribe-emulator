@@ -1,4 +1,4 @@
-FROM debian:bookworm
+FROM debian:bookworm AS runtime
 RUN dpkg --add-architecture armhf && apt-get update && \
     apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross \
     libxtst-dev:armhf libx11-dev:armhf cpio && mkdir -p /pkg/partial && \
@@ -11,3 +11,10 @@ WORKDIR /base
 RUN apt-get update && apt-get install -y --no-install-recommends libxdamage-dev:armhf && \
     cp -a /usr/lib/arm-linux-gnueabihf/libXdamage.so.1* /base/usr/lib/arm-linux-gnueabihf/ && \
     rm -rf /var/lib/apt/lists/*
+
+# Run the ARM clients explicitly, even on hosts without ARM binfmt handlers.
+FROM runtime AS x11-tests
+RUN apt-get update && apt-get install -y --no-install-recommends qemu-user xvfb && \
+    rm -rf /var/lib/apt/lists/*
+
+FROM runtime

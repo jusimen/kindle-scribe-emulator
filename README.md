@@ -1,6 +1,6 @@
 # Kindle Scribe emulator
 
-Read a book, write in a notebook, or test a change to the Kindle interface on your Mac. The emulator runs the original Kindle Scribe 5.20.1 applications offline and shows their display in your browser.
+Run the original Kindle Scribe 5.20.1 applications offline on **Linux, Windows (WSL 2) or macOS**. Read books, write in notebooks and test changes to the Kindle interface from your browser.
 
 [Quick start](#quick-start) · [Learn](#learn) · [Guides](#guides) · [Reference](docs/commands.md)
 
@@ -10,17 +10,34 @@ Read a book, write in a notebook, or test a change to the Kindle interface on yo
 
 ## Quick start
 
-**A fresh checkout needs private Kindle files.** The source ZIP excludes the firmware, device capture and generated boot files. Restore the [required local inputs](stock/README.md#required-local-inputs) first. An update package alone is insufficient.
+**A fresh checkout needs private Kindle files.** The source ZIP excludes the firmware, device capture and generated boot files. An update package alone is insufficient.
 
-You need Python 3.11+, OpenSSL and `qemu-system-arm` on your Mac. Run terminal commands from the repository root.
+### Set up your computer
+
+The emulator needs Python 3.11+, OpenSSL and `qemu-system-arm`. Install Make to run the [project commands](docs/commands.md).
+
+| Platform | Install | Launch from the project folder |
+| --- | --- | --- |
+| Linux | On Debian 12 or Ubuntu 24.04, run `sudo apt update` then `sudo apt install python3 openssl qemu-system-arm make`. | Run [`sh ./start.sh`](start.sh). |
+| Windows | Follow the [WSL 2 setup](#windows-setup) below. | Double-click [**Start Stock Home.cmd**](Start%20Stock%20Home.cmd) in File Explorer. |
+| macOS | With Homebrew, run `brew install python openssl@3 qemu`. | Double-click [**Start Stock Home.command**](Start%20Stock%20Home.command) in Finder. |
+
+#### Windows setup
+
+Windows runs Python and QEMU inside WSL 2. The viewer opens in your Windows browser.
+
+1. If you need WSL, run `wsl --install -d Debian` in an administrator PowerShell window. Restart if prompted, open Debian and finish account setup. Check for version **2** with `wsl -l -v` in PowerShell. [Microsoft’s WSL setup guide](https://learn.microsoft.com/en-us/windows/wsl/install)
+2. In Debian, install the packages from the Linux row above. Run all `make` commands in this Linux terminal.
+3. Keep the project and its [user disks](#two-user-disks) in your Linux home directory, for example `~/scribe`. Open the project in File Explorer by running `explorer.exe .` inside that directory. [Microsoft’s file storage guidance](https://learn.microsoft.com/en-us/windows/wsl/filesystems)
 
 ### Start Stock Home
 
-1. Double-click [**Start Stock Home.command**](Start%20Stock%20Home.command) in Finder. To launch from Terminal instead, run [`make run`](docs/commands.md#run) and open [the viewer](http://127.0.0.1:8766/).
-2. Leave the terminal open. The first boot can take several minutes. Tap **Done** if a navigation tip appears.
-3. On a new [offline profile](#offline-profile), open **The Moonlit Library** under **Your recent items**. Tap the right edge to turn the page.
+1. Restore the [required local inputs](stock/README.md#required-local-inputs). Run [`make stock-verify`](docs/commands.md#stock-verify) from the repository root.
+2. Use the [launcher for your platform](#set-up-your-computer) or run [`make run`](docs/commands.md#run). If the browser stays closed, open [the local viewer](http://127.0.0.1:8766/). Windows uses [WSL localhost forwarding](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost).
+3. Leave the terminal open. The first boot can take several minutes. Tap **Done** if a navigation tip appears.
+4. On a new [offline profile](#offline-profile), open **The Moonlit Library** under **Your recent items**. Tap the right edge to turn the page.
 
-Closing the tab leaves the emulator running. Double-click the launcher again to reopen it. Press **Control-C** in the original terminal to stop it.
+Closing the tab leaves the emulator running. Run the launcher again to reopen it. Press **Control-C** in the original terminal to stop it.
 
 ### Open the separate Library
 

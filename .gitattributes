@@ -1,3 +1,7 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+
 # Exclude local images and storage even if someone force-adds them.
 /build export-ignore
 /stock/originals export-ignore

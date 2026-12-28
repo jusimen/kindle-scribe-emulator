@@ -21,7 +21,7 @@ class LauncherTests(unittest.TestCase):
         self.enterContext(patch.object(home, "ThreadingHTTPServer", side_effect=OSError(errno.EADDRINUSE, "busy")))
         self.enterContext(patch.object(home, "signal"))
         self.enterContext(patch.object(os, "umask"))
-        self.browser = self.enterContext(patch.object(home.webbrowser, "open"))
+        self.browser = self.enterContext(patch.object(home, "open_viewer"))
         self.vm = self.enterContext(patch.object(home, "virtual_machine"))
         self.client = self.enterContext(patch.object(home, "HTTPConnection")).return_value
         self.response = self.client.getresponse.return_value
@@ -45,6 +45,28 @@ class LauncherTests(unittest.TestCase):
         fcntl.flock(self.lock, fcntl.LOCK_UN)
         self.assertFalse(home.running_viewer(8766, True))
         self.client.request.assert_not_called()
+
+
+class BrowserTests(unittest.TestCase):
+    url = "http://127.0.0.1:8766/"
+
+    def test_desktop_uses_default_browser(self):
+        with patch.dict(os.environ, WSL_DISTRO_NAME=""), patch.object(home.webbrowser, "open") as browser:
+            home.open_viewer(self.url)
+            browser.assert_called_once_with(self.url)
+
+    def test_wsl_starts_windows_browser(self):
+        with patch.dict(os.environ, WSL_DISTRO_NAME="Debian"), patch.object(home.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            home.open_viewer(self.url)
+            run.assert_called_once_with(["cmd.exe", "/d", "/c", "start", "", self.url])
+
+    def test_wsl_without_interop_prints_address(self):
+        with (patch.dict(os.environ, WSL_DISTRO_NAME="Ubuntu"),
+              patch.object(home.subprocess, "run", side_effect=FileNotFoundError),
+              patch("builtins.print") as output):
+            home.open_viewer(self.url)
+            self.assertIn(self.url, output.call_args.args[0])
 
 
 class GuestTests(unittest.TestCase):
@@ -167,14 +189,18 @@ class StorageTests(unittest.TestCase):
               patch.object(home.baseline, "verify_package"),
               patch.object(home.subprocess, "Popen") as run):
             for first in (True, False):
-                with home.virtual_machine(profile=True):
+                with home.virtual_machine(profile=True) as (_, panel):
                     args = run.call_args.args[0]
+                    self.assertIn(f"socket,id=panel,path={panel},server=on,wait=off", args)
+                    self.assertLess(len(os.fsencode(panel)), 104)
+                    self.assertEqual(panel.parent.stat().st_mode & 0o077, 0)
                     archive = Path(args[args.index("-initrd") + 1]).read_bytes()
                     self.assertIn(b"reader.lua\0", archive)
                     self.assertNotIn(b"legacy inbox only", archive)
                     self.assertEqual("lab.newdata=1" in args[args.index("-append") + 1], first)
                     self.assertEqual((self.root / "profile/userstore.img").stat().st_size, local.DISK_SIZE)
                     self.log.write_bytes(b"Lab inbox imported\n")
+                self.assertFalse(panel.parent.exists())
         self.assertEqual(self.store.disk.read_bytes(), b"old disk")
         self.assertEqual((self.root / "notebooks.json").read_text(), "old index")
 

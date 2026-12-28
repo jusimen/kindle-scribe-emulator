@@ -47,7 +47,7 @@ def initramfs(inbox=None, *, profile=False):
     return b"".join(files)
 
 
-def command(archive, console=False, data=False, new_data=False, *, profile=False):
+def command(archive, console=False, data=False, new_data=False, *, profile=False, panel="screen.sock"):
     if profile and not data:
         raise ValueError("Offline profiles require a dedicated user disk")
     if new_data and not data:
@@ -78,7 +78,7 @@ def command(archive, console=False, data=False, new_data=False, *, profile=False
             "-object", "rng-random,filename=/dev/urandom,id=rng0",
             "-device", "virtio-rng-device,rng=rng0",
             "-device", "virtio-serial-device,id=com",
-            "-chardev", "socket,id=panel,path=screen.sock,server=on,wait=off",
+            "-chardev", f"socket,id=panel,path={panel},server=on,wait=off",
             "-device", "virtserialport,chardev=panel,name=scribe.panel,nr=1"]
 
 

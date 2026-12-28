@@ -1,5 +1,4 @@
-#!/bin/zsh
+#!/bin/sh
 set -eu
-cd "${0:A:h}"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-exec python3 -m stock.home --profile --open
+exec sh "$(dirname "$0")/start.sh"

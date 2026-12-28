@@ -12,7 +12,9 @@ The emulator checks for a specific 5.20.1 capture. To reuse a verified setup in 
 
 Run [`make stock-verify`](../docs/commands.md#stock-verify) from the repository root. Then follow the [Stock Home quick start](../README.md#start-stock-home).
 
-## Run Kindle Home on this Mac
+<a id="run-kindle-home-on-this-mac"></a>
+
+## Run Kindle Home
 
 Follow the [Stock Home quick start](../README.md#start-stock-home). The reader instructions below use the [offline profile](../README.md#offline-profile).
 
@@ -56,7 +58,7 @@ Run [`make stock-check`](../docs/commands.md#stock-check) from a second terminal
 
 Run [`make stock-timings`](../docs/commands.md#stock-timings) with the screen still to compare 20 full captures and 20 automatic refreshes over localhost. It reports the median time per request, skipped images and bytes received. These numbers measure display delivery only. The Kindle application also needs time to process a tap and render its next screen. For tests without a VM, see the [test commands](../docs/commands.md#test).
 
-Run [`make stock-windows-test`](../docs/commands.md#stock-windows-test) on a separate virtual display using the local `scribe-x-arm:bookworm` Docker image. It checks full and partial repaints, pen updates, keyboard focus after closing dialogs, and notebook controls. To check typing in the viewer, tap **Search Kindle** with **Pen** off, enter a few letters on the Kindle keyboard, then tap Backspace. The keyboard should stay open until you dismiss it.
+Run [`make stock-windows-test`](../docs/commands.md#stock-windows-test) with Docker available in your terminal. The first run downloads build dependencies for a separate virtual display. It checks full and partial repaints, pen updates, keyboard focus after closing dialogs, and notebook controls. To check typing in the viewer, tap **Search Kindle** with **Pen** off, enter a few letters on the Kindle keyboard, then tap Backspace. The keyboard should stay open until you dismiss it.
 
 ### Responsiveness
 
@@ -76,13 +78,13 @@ The [reader fixture](runtime/reader.lua) publishes read-only display values on t
 
 [Offline navigation](runtime/offline.h) selects **Cancel** on recognized cloud registration prompts, including the one Library can show when returning from a book. The bridge checks the Kindle window, the dialog geometry and the rendered message and button. These checks are specific to the English 5.20.1 Scribe display. If the dialog changes, the bridge leaves it for you to handle. Only [`make stock-library`](../docs/commands.md#stock-library) routes notebook taps to the host launcher.
 
-[The compatibility kernel](kernel/) is a separately built ARMv7 Linux guest using Binder protocol 7. It supplies simulated board information, a fictitious serial and a linear 8-bit framebuffer. The virtual battery is fixed at 85%. The Mac launcher runs QEMU with a read-only system disk, a virtual user disk, no host shares and no external network. The stock connection manager has only loopback available. Local services may report missing hardware, offline and unregistered-account errors. The original Kindle kernel has a separate boot test below.
+[The compatibility kernel](kernel/) is a separately built ARMv7 Linux guest using Binder protocol 7. It supplies simulated board information, a fictitious serial and a linear 8-bit framebuffer. The virtual battery is fixed at 85%. The launcher runs QEMU with a read-only system disk, a virtual user disk, no host shares and no external network. The stock connection manager has only loopback available. Local services may report missing hardware, offline and unregistered-account errors. The original Kindle kernel has a separate boot test below.
 
 The firmware's Awesome window manager stalled during physical display initialization. [A small X11 manager](runtime/windows.c) positions the stock windows in portrait using the captured Kindle geometry. [The display bridge](runtime/display.c) uses XDamage to copy Xvfb's repainted regions into the virtual panel, where the original WetInkHandler also draws. It sends these pixels over a private virtio serial socket. It converts taps and drags into XTest events. [The digitizer](runtime/pen.c) supplies pen input via Linux uinput. [The browser server](viewer.py) binds only to localhost. It has no sample screen or fallback screenshot. Pen pressure, e-ink waveforms, rotation, sensors, power management and some dialogs or hardware-dependent actions can differ from a physical reader.
 
 ### Rebuild if needed
 
-The generated kernel, boot archive and font index are local to `stock/work/`. In addition to the [host requirements](../README.md#quick-start), rebuilding requires Docker, the local tool image described below, and network access to Debian packages. Run [`make stock-build`](../docs/commands.md#stock-build) from the repository root. The kernel build boots a separate test guest to check Binder, 32-bit time calls, the simulated board and framebuffer. `work/kernel/identity/probe.log` records the result. The font cache comes from the firmware's own ARM fontconfig tool inside a disposable offline container.
+The generated kernel, boot archive and font index are local to `stock/work/`. In addition to the [host requirements](../README.md#set-up-your-computer), rebuilding requires Docker with BuildKit, the [local tool image](#local-tooling) and network access to Debian packages. On Windows, run the build from the same WSL distribution as the checkout. Verify that `docker version` shows both client and server there. Run [`make stock-build`](../docs/commands.md#stock-build) from the repository root. The kernel build boots a separate test guest to check Binder, 32-bit time calls, the simulated board and framebuffer. `work/kernel/identity/probe.log` records the result. The font cache comes from the firmware's own ARM fontconfig tool inside a disposable offline container.
 
 ## What came from where
 

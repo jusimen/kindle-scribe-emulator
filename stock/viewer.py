@@ -65,7 +65,8 @@ class Snapshot:
 
 class Display:
     """Keep one virtio-serial channel open and serialize requests across tabs."""
-    def __init__(self):
+    def __init__(self, panel=SOCKET):
+        self.panel = panel
         self.lock = threading.Lock()
         self.channel = None
         self.latest = None
@@ -134,7 +135,7 @@ class Display:
             if self.channel is None:
                 self.channel = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 self.channel.settimeout(8)
-                self.channel.connect(str(SOCKET))
+                self.channel.connect(str(self.panel))
                 self._synchronize()
             if args[0] == "poll" and self.latest is None:
                 args = ("frame",)

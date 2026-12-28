@@ -11,6 +11,7 @@ import tempfile
 import webbrowser
 from http.client import HTTPConnection, HTTPException
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 from . import baseline, guest, local, notebooks, viewer
 
@@ -22,7 +23,8 @@ def virtual_machine(*, profile=False):
     for path in ("display.cpio.gz", "fonts.tar", "kernel/identity/zImage"):
         if not (guest.WORK / path).is_file():
             raise SystemExit(f"Missing {path}. Run make stock-build first.")
-    with (guest.WORK / "guest.lock").open("a") as lock, tempfile.NamedTemporaryFile(dir=guest.WORK) as ram:
+    # A short local socket path also works in deep checkouts and on WSL mounts.
+    with (guest.WORK / "guest.lock").open("a") as lock, tempfile.TemporaryDirectory(dir="/tmp") as scratch:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -32,15 +34,16 @@ def virtual_machine(*, profile=False):
         if profile and local.ROOT.is_symlink():
             raise SystemExit("The local storage directory cannot be a symbolic link.")
         store = local.UserStore(local.ROOT / "profile") if profile else local.UserStore()
-        ram.write(guest.initramfs(store.inbox(), profile=profile))
-        ram.flush()
+        ram = Path(scratch) / "boot.cpio"
+        panel = Path(scratch) / "screen.sock"
+        ram.write_bytes(guest.initramfs(store.inbox(), profile=profile))
         boot_log = guest.WORK / "home-boot.log"
         with boot_log.open("wb") as log:
             store.prepare_disk()
-            vm = subprocess.Popen(guest.command(ram.name, data=True, new_data=store.new, profile=profile), cwd=guest.WORK,
+            vm = subprocess.Popen(guest.command(ram, data=True, new_data=store.new, profile=profile, panel=panel), cwd=guest.WORK,
                                   stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
             try:
-                yield vm
+                yield vm, panel
             finally:
                 if vm.poll() is None:
                     vm.terminate()
@@ -73,6 +76,19 @@ def running_viewer(port, profile):
         return False
 
 
+def open_viewer(url):
+    if os.environ.get("WSL_DISTRO_NAME"):
+        # Open the Windows default browser only after validating the listener.
+        try:
+            if subprocess.run(["cmd.exe", "/d", "/c", "start", "", url]).returncode == 0:
+                return
+        except OSError:
+            pass
+    elif webbrowser.open(url):
+        return
+    print(f"Open {url} in your browser.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8766)
@@ -91,10 +107,10 @@ def main():
         url = f"http://127.0.0.1:{args.port}/"
         print(f"Stock viewer already running at {url}")
         if args.open:
-            webbrowser.open(url)
+            open_viewer(url)
         return
-    with server as http, virtual_machine(profile=args.profile) as vm:
-        http.display = viewer.Display()
+    with server as http, virtual_machine(profile=args.profile) as (vm, panel):
+        http.display = viewer.Display(panel)
         http.profile = args.profile
         storage = local.ROOT / "profile" if args.profile else local.ROOT
         if not args.profile:
@@ -105,7 +121,7 @@ def main():
         print(f"Add DRM-free TXT, PDF or MOBI files to {storage / 'books'} before the next start.", flush=True)
         print("Press Control-C to stop. The virtual user disk is kept.", flush=True)
         if args.open:
-            webbrowser.open(url)
+            open_viewer(url)
         http.timeout = 0.5
         try:
             while vm.poll() is None:

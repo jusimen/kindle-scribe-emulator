@@ -89,3 +89,7 @@ With Home running, use [`make stock-check`](docs/commands.md#stock-check) in a s
 ## Reference
 
 See the [command reference](docs/commands.md) for all launch, test, build and diagnostic targets. The [stock baseline](stock/README.md) records the verified files and hardware limitations.
+
+## License
+
+The emulator code and original documentation are available under the [MIT License](LICENSE). Amazon firmware, Kindle interface assets and other third-party materials remain subject to their own terms.

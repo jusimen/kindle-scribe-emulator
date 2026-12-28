@@ -118,7 +118,7 @@ class UserStore:
         self.disk = root / "userstore.img"
         self.record = root / "imported.txt"
         for folder in (root, self.books):
-            folder.mkdir(mode=0o700, exist_ok=True)
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             if not stat.S_ISDIR(folder.lstat().st_mode):
                 raise ValueError(f"Expected a directory without symlinks at {folder}")
         self.known = set()

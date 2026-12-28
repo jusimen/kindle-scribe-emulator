@@ -106,6 +106,13 @@ class StorageTests(unittest.TestCase):
         self.log = self.work / "home-boot.log"
         self.store = local.UserStore(self.root)
 
+    def test_profile_starts_without_an_existing_library(self):
+        root = self.work / "fresh"
+        store = local.UserStore(root / "profile")
+        self.assertTrue(store.new)
+        self.assertTrue((root / "profile/books").is_dir())
+        self.assertFalse((root / "userstore.img").exists())
+
     def test_profile_launch_keeps_previous_disk_and_index_separate(self):
         for name in ("display.cpio.gz", "kernel/identity/zImage", "fonts.tar"):
             path = self.work / name
